@@ -16,7 +16,8 @@
     "pwa:local": "vite preview --config vite.pwa-preview.config.ts",
     "android:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android",
-    "android:build": "npm run build && npx cap sync android && cd android && gradlew.bat assembleDebug"
+    "android:build": "npm run build && npx cap sync android && cd android && gradlew.bat assembleDebug",
+    "deploy:worker": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
@@ -44,6 +45,7 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.1"
   }
 }

@@ -30,15 +30,29 @@
 
 PWA устанавливается из Safari, но приложению нужен **доверенный HTTPS-адрес**. Локальный `http://192.168.x.x` для установки и камеры не подойдёт.
 
-### Постоянная ссылка
+### Постоянные ссылки
+
+**Основной сервер — Cloudflare Workers:**
+
+**https://nutritrack.nmedvedevskih678.workers.dev**
+
+**Резервная копия — GitHub Pages:**
 
 **https://nmedvedevskih678-dot.github.io/nutritrack/**
 
-Сайт размещён на GitHub Pages и обновляется автоматически после каждого пуша в `main`. Код приложения публичный, но дневник, профиль и продукты хранятся только в браузере пользователя и на GitHub не отправляются.
+Обе версии обновляются из одного репозитория. Основная ссылка размещена на Cloudflare Workers и работает через глобальную сеть Cloudflare; GitHub Pages оставлен как резервный адрес.
 
 1. Откройте ссылку в Safari.
 2. Нажмите **Поделиться → На экран «Домой»**.
 3. Запустите NutriTrack с иконки.
+
+Обновление основного сервера:
+
+```bash
+npm run deploy:worker
+```
+
+Команда собирает PWA и публикует её в Cloudflare Workers.
 
 ### Вариант 1. Локально по Wi-Fi (без хостинга)
 
@@ -67,7 +81,7 @@ npm run pwa:local
 - Экран запуска для iPhone 11/XR, 11 Pro, 11 Pro Max, SE, 12–16 Pro/Pro Max и Plus-моделей — 11 разрешений в `public/splash/`.
 - Безопасные зоны: верхняя панель учитывает `safe-area-inset-top`, нижняя навигация и тосты — `safe-area-inset-bottom`.
 - `theme-color` меняется вместе с темой приложения.
-- Service worker кэширует оболочку, иконки, экраны запуска и продукты Open Food Facts. Офлайн-режим проверен.
+- Service worker кэширует оболочку после первого открытия, иконки и продукты Open Food Facts. Офлайн-режим проверен.
 - В **Настройках** есть карточка установки: на iPhone она показывает пошаговую инструкцию Safari → «Поделиться» → «На экран „Домой“».
 
 > iOS не поддерживает `beforeinstallprompt` и автоматическое окно установки. Установка всегда выполняется вручную через Safari. Push-уведомления и фоновая синхронизация в iOS PWA также ограничены.
@@ -80,6 +94,8 @@ npm run dev        # разработка
 npm run build      # typecheck + production-сборка в dist/
 npm run preview    # локальный просмотр сборки
 npm run pwa:local  # HTTPS-просмотр для установки PWA на телефон
+npm run deploy:worker # сборка и публикация в Cloudflare Workers
+npm run android:sync  # сборка и синхронизация Android
 npm test           # тесты
 npm run typecheck  # только TypeScript
 npm run icons      # перегенерировать PWA-иконки

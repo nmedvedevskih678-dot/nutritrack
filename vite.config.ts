@@ -16,14 +16,6 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: [
-        'favicon.svg',
-        'icons/apple-touch-icon.png',
-        'icons/apple-touch-icon-167.png',
-        'icons/apple-touch-icon-152.png',
-        'icons/apple-touch-icon-120.png',
-        'splash/*.png',
-      ],
       manifest: {
         id: './',
         name: 'NutriTrack — дневник питания',
@@ -72,10 +64,28 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,webmanifest,svg,png,ttf,woff2}'],
-        navigateFallback: 'index.html',
+        globPatterns: [],
+        navigateFallback: null,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
+          {
+            urlPattern: ({ request }) => request.mode === 'navigate',
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'nutritrack-pages',
+              networkTimeoutSeconds: 4,
+            },
+          },
+          {
+            urlPattern: ({ request, url }) =>
+              ['script', 'style', 'font', 'image'].includes(request.destination) ||
+              url.pathname.endsWith('.webmanifest'),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'nutritrack-assets',
+              expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 30 },
+            },
+          },
           {
             urlPattern: ({ url }) => url.hostname === 'openfoodfacts.org' || url.hostname.endsWith('.openfoodfacts.org'),
             handler: 'NetworkFirst',
