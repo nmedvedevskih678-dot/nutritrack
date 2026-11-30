@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { Database, Download, HardDrive, Moon, RotateCcw, ShieldCheck, Sun, Upload } from 'lucide-react'
+import InstallCard from '../components/InstallCard'
 import { exportBackup, importBackup, resetEverything, type BackupData } from '../lib/db'
 import { downloadBlob } from '../lib/download'
 import type { Theme } from '../lib/types'
@@ -76,6 +77,8 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
       </section>
 
       <div className="settings-layout">
+        <InstallCard />
+
         <section className="panel">
           <div className="panel-head">
             <div>

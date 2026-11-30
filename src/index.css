@@ -59,14 +59,18 @@
 
 html {
   min-width: 320px;
+  height: 100%;
   background: var(--bg);
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh;
+  overscroll-behavior-y: none;
   background:
     radial-gradient(900px 500px at 85% -10%, var(--bg-glow), transparent 70%),
     var(--bg);
@@ -74,6 +78,10 @@ body {
   font-size: 14px;
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
+}
+
+#root {
+  min-height: 100dvh;
 }
 
 button,
@@ -344,9 +352,9 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 78px;
+  height: calc(78px + env(safe-area-inset-top));
   margin: 0 -32px 18px;
-  padding: 0 32px;
+  padding: env(safe-area-inset-top) 32px 0;
   background: color-mix(in srgb, var(--bg) 82%, transparent);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(18px);
@@ -359,6 +367,27 @@ a {
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+@media (display-mode: standalone) {
+  :root[data-theme='light'] .topbar {
+    background: #0b0f0d;
+    color: #f2f6f2;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+
+  :root[data-theme='light'] .topbar-title span {
+    color: #91a298;
+  }
+
+  :root[data-theme='light'] .topbar .icon-button {
+    color: #c7d3cb;
+  }
+
+  :root[data-theme='light'] .topbar .avatar-button {
+    background: #19231d;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
 }
 
 .topbar-title h1 {
@@ -1543,6 +1572,117 @@ a {
   align-items: start;
 }
 
+.install-card {
+  grid-column: 1 / -1;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  border-color: color-mix(in srgb, var(--success) 24%, var(--border));
+  background:
+    radial-gradient(420px 180px at 0% 0%, var(--success-soft), transparent 70%),
+    var(--surface);
+}
+
+.install-card.installed {
+  align-items: center;
+  border-color: color-mix(in srgb, var(--success) 32%, var(--border));
+}
+
+.install-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.install-copy {
+  min-width: 0;
+  flex: 1;
+  padding-right: 22px;
+}
+
+.install-copy h2,
+.install-card > div > h2 {
+  margin: 0 0 5px;
+  font-size: 16px;
+}
+
+.install-copy p,
+.install-card > div > p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.install-steps {
+  display: grid;
+  gap: 7px;
+  margin: 14px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.install-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.install-step-num {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.install-step-text {
+  display: block;
+  min-width: 0;
+  padding-top: 2px;
+}
+
+.install-steps svg {
+  display: inline-block;
+  vertical-align: -2px;
+  color: var(--success);
+}
+
+.install-copy small {
+  display: block;
+  color: var(--muted-2);
+  font-size: 10.5px;
+  line-height: 1.55;
+}
+
+.install-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
 .profile-layout .panel {
   display: flex;
   flex-direction: column;
@@ -2384,9 +2524,9 @@ a {
   }
 
   .topbar {
-    height: 64px;
+    height: calc(64px + env(safe-area-inset-top));
     margin: 0 -16px 14px;
-    padding: 0 16px;
+    padding: env(safe-area-inset-top) 16px 0;
   }
 
   .topbar-title h1 {
@@ -2460,6 +2600,15 @@ a {
   .profile-layout,
   .settings-layout {
     grid-template-columns: 1fr;
+  }
+
+  .install-card {
+    padding: 18px;
+  }
+
+  .install-close {
+    top: 8px;
+    right: 8px;
   }
 
   .plan-hero {

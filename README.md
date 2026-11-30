@@ -48,6 +48,20 @@ npm run pwa:local
 3. Нажмите **Поделиться → На экран «Домой»**.
 4. Запустите NutriTrack с иконки. Камера для штрихкода работает в HTTPS-контексте.
 
+## Что настроено для iOS PWA
+
+- Манифест: `display: standalone`, `display_override`, `orientation: portrait-primary`, `id`, `scope`, `start_url`, иконки 192/512 и maskable.
+- Быстрые действия в манифесте: «Сегодня», «Планер» и «Отчёт PDF» (`/?page=today`, `/?page=planner`, `/?page=report`).
+- iOS-мета: `apple-mobile-web-app-capable`, `black-translucent`, `apple-mobile-web-app-title`, `viewport-fit=cover`.
+- Иконки для iPhone: 120, 152, 167 и 180 px.
+- Экран запуска для iPhone 11/XR, 11 Pro, 11 Pro Max, SE, 12–16 Pro/Pro Max и Plus-моделей — 11 разрешений в `public/splash/`.
+- Безопасные зоны: верхняя панель учитывает `safe-area-inset-top`, нижняя навигация и тосты — `safe-area-inset-bottom`.
+- `theme-color` меняется вместе с темой приложения.
+- Service worker кэширует оболочку, иконки, экраны запуска и продукты Open Food Facts. Офлайн-режим проверен.
+- В **Настройках** есть карточка установки: на iPhone она показывает пошаговую инструкцию Safari → «Поделиться» → «На экран „Домой“».
+
+> iOS не поддерживает `beforeinstallprompt` и автоматическое окно установки. Установка всегда выполняется вручную через Safari. Push-уведомления и фоновая синхронизация в iOS PWA также ограничены.
+
 ## Команды
 
 ```bash
@@ -68,10 +82,11 @@ React 19, TypeScript, Vite 8, Dexie (IndexedDB), `vite-plugin-pwa`, `@zxing/brow
 ## Структура
 
 - `src/pages/` — Сегодня, Планер, Продукты, Отчёт, Профиль, Настройки.
-- `src/components/` — карточки приёмов пищи, кольцо калорий, модальные окна, сканер, онбординг.
+- `src/components/` — карточки приёмов пищи, кольцо калорий, модальные окна, сканер, онбординг, карточка установки.
 - `src/lib/` — расчёты, работа с IndexedDB, Open Food Facts, PDF, даты и форматирование.
 - `src/data/starterFoods.ts` — встроенный каталог.
-- `public/icons/` — иконки PWA.
+- `public/icons/` — иконки PWA и иконки для iOS.
+- `public/splash/` — экраны запуска iPhone.
 
 ## Источники данных
 

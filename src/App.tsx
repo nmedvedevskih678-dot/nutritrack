@@ -56,8 +56,13 @@ function mealForNow(): Meal {
   return 'snack'
 }
 
+function pageFromQuery(): Page {
+  const value = new URLSearchParams(window.location.search).get('page')
+  return NAV.some((item) => item.page === value) ? (value as Page) : 'today'
+}
+
 export default function App() {
-  const [page, setPage] = useState<Page>('today')
+  const [page, setPage] = useState<Page>(pageFromQuery)
   const [date, setDate] = useState(() => dateKey(new Date()))
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('nutritrack-theme') === 'light' ? 'light' : 'dark'))
   const [ready, setReady] = useState(false)
@@ -86,6 +91,10 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
+    document.documentElement.style.colorScheme = theme
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'dark' ? '#0b0f0d' : '#f3f7f4')
     localStorage.setItem('nutritrack-theme', theme)
     if (ready) void saveTheme(theme)
   }, [theme, ready])
