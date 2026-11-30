@@ -4,7 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const repo = process.env.GITHUB_REPOSITORY?.split('/')[1]
 const pagesBase =
-  process.env.GITHUB_ACTIONS === 'true' && repo
+  process.env.DEPLOY_TARGET === 'pages' && repo
     ? repo.endsWith('.github.io')
       ? '/'
       : `/${repo}/`

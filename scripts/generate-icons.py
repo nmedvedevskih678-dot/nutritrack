@@ -5,8 +5,10 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 ICONS = ROOT / "public" / "icons"
 SPLASH = ROOT / "public" / "splash"
+RESOURCES = ROOT / "resources"
 ICONS.mkdir(parents=True, exist_ok=True)
 SPLASH.mkdir(parents=True, exist_ok=True)
+RESOURCES.mkdir(parents=True, exist_ok=True)
 
 BG = (11, 15, 13, 255)
 GREEN = (110, 231, 168, 255)
@@ -76,6 +78,9 @@ draw_mark(180, True).save(ICONS / "apple-touch-icon.png")
 draw_mark(167, True).save(ICONS / "apple-touch-icon-167.png")
 draw_mark(152, True).save(ICONS / "apple-touch-icon-152.png")
 draw_mark(120, True).save(ICONS / "apple-touch-icon-120.png")
+
+draw_logo(1024).save(RESOURCES / "logo.png")
+draw_logo(1024).save(RESOURCES / "logo-dark.png")
 
 SPLASHES = {
     "apple-splash-750x1334.png": (750, 1334),
