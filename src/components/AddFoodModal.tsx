@@ -1,0 +1,463 @@
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ArrowLeft, Check, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
+import Modal from './Modal'
+import BarcodeScanner from './BarcodeScanner'
+import { useFoodSearch } from '../hooks/useFoodSearch'
+import { addCustomFood, createId, db, getFoodByBarcode } from '../lib/db'
+import { lookupBarcode } from '../lib/foodApi'
+import { STARTER_FOODS } from '../data/starterFoods'
+import { MEAL_LABELS, nutritionForGrams } from '../lib/nutrition'
+import { formatNumber, parseDecimal } from '../lib/format'
+import type { Food, Meal } from '../lib/types'
+
+type Tab = 'search' | 'barcode' | 'custom'
+
+interface AddFoodModalProps {
+  open: boolean
+  meal: Meal
+  initialFood?: Food | null
+  initialTab?: Tab
+  onClose: () => void
+  onAdd: (food: Food, grams: number) => Promise<void>
+}
+
+const SOURCE_LABEL = {
+  starter: 'База',
+  off: 'Open Food Facts',
+  custom: 'Мой продукт',
+}
+
+function FieldError({ children }: { children: ReactNode }) {
+  return <p className="form-error">{children}</p>
+}
+
+export default function AddFoodModal({
+  open,
+  meal,
+  initialFood,
+  initialTab = 'search',
+  onClose,
+  onAdd,
+}: AddFoodModalProps) {
+  const [tab, setTab] = useState<Tab>(initialTab)
+  const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState<Food | null>(null)
+  const [grams, setGrams] = useState('100')
+  const [adding, setAdding] = useState(false)
+  const [barcode, setBarcode] = useState('')
+  const [barcodeBusy, setBarcodeBusy] = useState(false)
+  const [barcodeError, setBarcodeError] = useState('')
+  const [scannerOpen, setScannerOpen] = useState(false)
+  const [customError, setCustomError] = useState('')
+  const [custom, setCustom] = useState({
+    name: '',
+    brand: '',
+    barcode: '',
+    kcal: '',
+    protein: '',
+    fat: '',
+    carbs: '',
+    serving: '',
+  })
+
+  const customFoods = useLiveQuery(() => db.foods.filter((food) => food.isCustom).toArray(), [])
+  const { results, loading, error, online } = useFoodSearch(query, open && tab === 'search')
+
+  const quickFoods = useMemo(() => {
+    const customList = [...(customFoods ?? [])]
+    const basics = STARTER_FOODS.filter((food) =>
+      ['starter-001', 'starter-005', 'starter-014', 'starter-021', 'starter-031', 'starter-040'].includes(food.id),
+    )
+    const seen = new Set<string>()
+    return [...customList, ...basics].filter((food) => {
+      if (seen.has(food.id)) return false
+      seen.add(food.id)
+      return true
+    })
+  }, [customFoods])
+
+  useEffect(() => {
+    if (!open) return
+    setTab(initialFood ? 'search' : initialTab)
+    setQuery('')
+    setAdding(false)
+    setBarcode('')
+    setBarcodeError('')
+    setScannerOpen(false)
+    setCustomError('')
+    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    if (initialFood) {
+      setSelected(initialFood)
+      setGrams(String(initialFood.servingGrams ?? 100))
+    } else {
+      setSelected(null)
+      setGrams('100')
+    }
+  }, [open, initialFood, initialTab])
+
+  const gramsNumber = parseDecimal(grams)
+  const preview = selected && gramsNumber > 0 ? nutritionForGrams(selected, gramsNumber) : null
+  const visibleFoods = query.trim() ? results : quickFoods
+
+  const chooseFood = (food: Food) => {
+    setSelected(food)
+    setGrams(String(food.servingGrams ?? 100))
+  }
+
+  const addSelected = async () => {
+    if (!selected || !Number.isFinite(gramsNumber) || gramsNumber <= 0 || adding) return
+    setAdding(true)
+    try {
+      await onAdd(selected, gramsNumber)
+      onClose()
+    } finally {
+      setAdding(false)
+    }
+  }
+
+  const runBarcodeLookup = async (codeValue: string) => {
+    const code = codeValue.replace(/\D/g, '')
+    if (code.length < 6) {
+      setBarcodeError('Введите не менее 6 цифр штрихкода.')
+      return
+    }
+    setBarcodeBusy(true)
+    setBarcodeError('')
+    try {
+      let food: Food | null = (await getFoodByBarcode(code)) ?? null
+      if (!food) {
+        if (!navigator.onLine) {
+          setBarcodeError('Нет интернета, а этого штрихкода ещё нет в локальном кэше.')
+          return
+        }
+        food = await lookupBarcode(code)
+      }
+      if (!food) {
+        setBarcodeError('Продукт не найден в Open Food Facts. Можно создать свой продукт.')
+        return
+      }
+      setSelected(food)
+      setGrams(String(food.servingGrams ?? 100))
+      setTab('search')
+      setQuery(food.name)
+    } catch (err) {
+      setBarcodeError(err instanceof Error ? err.message : 'Не удалось найти штрихкод.')
+    } finally {
+      setBarcodeBusy(false)
+    }
+  }
+
+  const saveCustom = async () => {
+    const kcal = parseDecimal(custom.kcal)
+    const name = custom.name.trim()
+    if (!name) {
+      setCustomError('Укажите название продукта.')
+      return
+    }
+    if (!Number.isFinite(kcal) || kcal <= 0) {
+      setCustomError('Укажите калорийность на 100 г.')
+      return
+    }
+    const protein = parseDecimal(custom.protein)
+    const fat = parseDecimal(custom.fat)
+    const carbs = parseDecimal(custom.carbs)
+    const serving = parseDecimal(custom.serving)
+    const barcodeValue = custom.barcode.replace(/\D/g, '')
+    const food: Food = {
+      id: `custom-${createId()}`,
+      name,
+      brand: custom.brand.trim() || undefined,
+      barcode: barcodeValue || undefined,
+      source: 'custom',
+      sourceId: barcodeValue || undefined,
+      kcal100: Math.round(kcal * 10) / 10,
+      protein100: Number.isFinite(protein) ? Math.round(protein * 10) / 10 : 0,
+      fat100: Number.isFinite(fat) ? Math.round(fat * 10) / 10 : 0,
+      carbs100: Number.isFinite(carbs) ? Math.round(carbs * 10) / 10 : 0,
+      servingGrams: Number.isFinite(serving) && serving > 0 ? serving : undefined,
+      isCustom: true,
+      cachedAt: new Date().toISOString(),
+    }
+    setCustomError('')
+    await addCustomFood(food)
+    setSelected(food)
+    setGrams(String(food.servingGrams ?? 100))
+    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    setTab('search')
+    setQuery(food.name)
+  }
+
+  return (
+    <>
+      <Modal
+        open={open}
+        title={`Добавить в «${MEAL_LABELS[meal]}»`}
+        subtitle="Найдите продукт, отсканируйте штрихкод или создайте свой"
+        onClose={onClose}
+        size="lg"
+        className="food-modal"
+      >
+        {selected ? (
+          <div className="food-selected">
+            <button type="button" className="back-link" onClick={() => setSelected(null)}>
+              <ArrowLeft size={15} />
+              Выбрать другой продукт
+            </button>
+            <div className="selected-card">
+              <div className="selected-copy">
+                <span className="eyebrow">Выбранный продукт</span>
+                <h3>{selected.name}</h3>
+                {selected.brand && <p>{selected.brand}</p>}
+                <span className="source-badge">{SOURCE_LABEL[selected.source]}</span>
+              </div>
+              <div className="selected-grams">
+                <label className="field">
+                  <span className="field-label">Порция, г</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="5000"
+                    step="1"
+                    value={grams}
+                    autoFocus
+                    onChange={(event) => setGrams(event.target.value)}
+                  />
+                </label>
+                <div className="selected-nutrition">
+                  <strong>{preview ? formatNumber(preview.kcal, 0) : '—'} ккал</strong>
+                  <span>
+                    Б {preview ? formatNumber(preview.protein, 1) : '—'} · Ж{' '}
+                    {preview ? formatNumber(preview.fat, 1) : '—'} · У{' '}
+                    {preview ? formatNumber(preview.carbs, 1) : '—'}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="per-100">
+              На 100 г: {formatNumber(selected.kcal100, 1)} ккал · Б {formatNumber(selected.protein100, 1)} г · Ж{' '}
+              {formatNumber(selected.fat100, 1)} г · У {formatNumber(selected.carbs100, 1)} г
+            </div>
+            <button
+              type="button"
+              className="button primary full-width"
+              onClick={() => void addSelected()}
+              disabled={adding || !preview}
+            >
+              <Check size={17} />
+              {adding ? 'Добавляем…' : 'Добавить в дневник'}
+            </button>
+          </div>
+        ) : (
+          <>
+            <div className="modal-tabs">
+              <button type="button" className={tab === 'search' ? 'active' : ''} onClick={() => setTab('search')}>
+                <Search size={16} />
+                Поиск
+              </button>
+              <button type="button" className={tab === 'barcode' ? 'active' : ''} onClick={() => setTab('barcode')}>
+                <ScanBarcode size={16} />
+                Штрихкод
+              </button>
+              <button type="button" className={tab === 'custom' ? 'active' : ''} onClick={() => setTab('custom')}>
+                <Plus size={16} />
+                Свой продукт
+              </button>
+            </div>
+
+            {tab === 'search' && (
+              <div className="food-search">
+                <div className="search-input">
+                  <Search size={18} />
+                  <input
+                    type="search"
+                    placeholder="Курица, рис, творог…"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    autoFocus
+                  />
+                  {loading && <span className="search-spinner" aria-label="Ищем" />}
+                </div>
+                <div className="search-status">
+                  <span>
+                    {query.trim()
+                      ? `${visibleFoods.length} продуктов`
+                      : 'Быстрый доступ'}
+                  </span>
+                  <span className={online ? 'online-dot' : 'offline-dot'}>
+                    {online ? 'Онлайн-поиск включён' : 'Офлайн: локальная база'}
+                  </span>
+                </div>
+                {error && <FieldError>Сетевой поиск недоступен: {error}. Показаны локальные продукты.</FieldError>}
+                <div className="food-results">
+                  {visibleFoods.map((food) => (
+                    <button type="button" className="food-result" key={food.id} onClick={() => chooseFood(food)}>
+                      <span className="food-result-main">
+                        <strong>{food.name}</strong>
+                        <small>
+                          {food.brand ? `${food.brand} · ` : ''}
+                          {formatNumber(food.kcal100, 0)} ккал · Б {formatNumber(food.protein100, 1)} · Ж{' '}
+                          {formatNumber(food.fat100, 1)} · У {formatNumber(food.carbs100, 1)}
+                        </small>
+                      </span>
+                      <span className="food-result-side">
+                        <span className={`source-badge source-${food.source}`}>{SOURCE_LABEL[food.source]}</span>
+                        <Plus size={17} />
+                      </span>
+                    </button>
+                  ))}
+                  {!visibleFoods.length && !loading && (
+                    <div className="empty-inline">
+                      <Sparkles size={18} />
+                      <p>Ничего не найдено. Проверьте запрос или создайте свой продукт.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'barcode' && (
+              <div className="barcode-tab">
+                <button type="button" className="scan-button" onClick={() => setScannerOpen(true)}>
+                  <ScanBarcode size={28} />
+                  <strong>Сканировать камерой</strong>
+                  <span>Наведите на штрихкод упаковки</span>
+                </button>
+                <div className="or-divider"><span>или введите вручную</span></div>
+                <div className="barcode-manual">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="Штрихкод, например 4600000000000"
+                    value={barcode}
+                    onChange={(event) => setBarcode(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') void runBarcodeLookup(barcode)
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="button primary"
+                    onClick={() => void runBarcodeLookup(barcode)}
+                    disabled={barcodeBusy}
+                  >
+                    {barcodeBusy ? 'Ищем…' : 'Найти'}
+                  </button>
+                </div>
+                {barcodeError && <FieldError>{barcodeError}</FieldError>}
+                <p className="muted-note">
+                  Если продукта нет в Open Food Facts, создайте его вручную — калорийность сохранится в вашей базе.
+                </p>
+              </div>
+            )}
+
+            {tab === 'custom' && (
+              <div className="custom-form">
+                <div className="field-grid two">
+                  <label className="field">
+                    <span className="field-label">Название *</span>
+                    <input
+                      type="text"
+                      placeholder="Например, домашний суп"
+                      value={custom.name}
+                      onChange={(event) => setCustom({ ...custom, name: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Бренд</span>
+                    <input
+                      type="text"
+                      placeholder="Необязательно"
+                      value={custom.brand}
+                      onChange={(event) => setCustom({ ...custom, brand: event.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="field-grid four">
+                  <label className="field">
+                    <span className="field-label">Ккал / 100 г *</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={custom.kcal}
+                      onChange={(event) => setCustom({ ...custom, kcal: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Белки</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={custom.protein}
+                      onChange={(event) => setCustom({ ...custom, protein: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Жиры</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={custom.fat}
+                      onChange={(event) => setCustom({ ...custom, fat: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Углеводы</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={custom.carbs}
+                      onChange={(event) => setCustom({ ...custom, carbs: event.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="field-grid two">
+                  <label className="field">
+                    <span className="field-label">Порция, г</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="100"
+                      value={custom.serving}
+                      onChange={(event) => setCustom({ ...custom, serving: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Штрихкод</span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="Необязательно"
+                      value={custom.barcode}
+                      onChange={(event) => setCustom({ ...custom, barcode: event.target.value })}
+                    />
+                  </label>
+                </div>
+                {customError && <FieldError>{customError}</FieldError>}
+                <button type="button" className="button primary full-width" onClick={() => void saveCustom()}>
+                  <Plus size={17} />
+                  Сохранить продукт
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </Modal>
+
+      <BarcodeScanner
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => {
+          setBarcode(code)
+          setScannerOpen(false)
+          void runBarcodeLookup(code)
+        }}
+      />
+    </>
+  )
+}
