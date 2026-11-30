@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [basicSsl()],
   preview: {
     host: '0.0.0.0',
-    port: 4177,
+    port: 4173,
     strictPort: true,
   },
 })
