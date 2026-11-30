@@ -2,7 +2,16 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const repo = process.env.GITHUB_REPOSITORY?.split('/')[1]
+const pagesBase =
+  process.env.GITHUB_ACTIONS === 'true' && repo
+    ? repo.endsWith('.github.io')
+      ? '/'
+      : `/${repo}/`
+    : '/'
+
 export default defineConfig({
+  base: pagesBase,
   plugins: [
     react(),
     VitePWA({
@@ -16,14 +25,14 @@ export default defineConfig({
         'splash/*.png',
       ],
       manifest: {
-        id: '/',
+        id: './',
         name: 'NutriTrack — дневник питания',
         short_name: 'NutriTrack',
         description: 'Калории, белки, жиры и углеводы. Дневник питания, планер и PDF-отчёт.',
         lang: 'ru',
         dir: 'ltr',
-        start_url: '/',
-        scope: '/',
+        start_url: './',
+        scope: './',
         display: 'standalone',
         display_override: ['standalone', 'minimal-ui'],
         orientation: 'portrait-primary',
@@ -45,19 +54,19 @@ export default defineConfig({
           {
             name: 'Сегодня',
             short_name: 'Сегодня',
-            url: '/?page=today',
+            url: './?page=today',
             icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
           },
           {
             name: 'Планер',
             short_name: 'Планер',
-            url: '/?page=planner',
+            url: './?page=planner',
             icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
           },
           {
             name: 'Отчёт PDF',
             short_name: 'Отчёт',
-            url: '/?page=report',
+            url: './?page=report',
             icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
           },
         ],
