@@ -12,6 +12,8 @@ import { useCountUp } from '../lib/useCountUp'
 interface TodayPageProps {
   date: string
   onChangeDate: (date: string) => void
+  onOpenCalendar: () => void
+  onOpenDay: (date: string) => void
   entries: Entry[]
   profile: Profile
   targets: Targets
@@ -32,6 +34,8 @@ function greeting(): string {
 export default function TodayPage({
   date,
   onChangeDate,
+  onOpenCalendar,
+  onOpenDay,
   entries,
   profile,
   targets,
@@ -48,7 +52,7 @@ export default function TodayPage({
 
   return (
     <div className="page today-page">
-      <DateNav key={`date-${date}`} date={date} onChange={onChangeDate} />
+      <DateNav key={`date-${date}`} date={date} onChange={onChangeDate} onOpenCalendar={onOpenCalendar} />
 
       <section className="today-hero" key={`hero-${date}`}>
         <div className="hero-ring">
@@ -117,7 +121,7 @@ export default function TodayPage({
         ))}
       </div>
 
-      <MonthOverview date={date} target={targets.calories} onSelectDate={onChangeDate} />
+      <MonthOverview date={date} target={targets.calories} onSelectDate={onOpenDay} />
 
       <p className="page-note">
         Норма рассчитана для {profile.sex === 'male' ? 'мужчины' : 'женщины'} {profile.age} лет, {profile.heightCm} см,{' '}

@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarDays,
+  CalendarRange,
   Check,
   ClipboardList,
   FileText,
@@ -18,6 +19,7 @@ import TodayPage from './pages/TodayPage'
 import PlannerPage from './pages/PlannerPage'
 import ProductsPage from './pages/ProductsPage'
 import ReportPage from './pages/ReportPage'
+import CalendarPage from './pages/CalendarPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import ProfileSetup from './components/ProfileSetup'
@@ -28,10 +30,11 @@ import type { Food, Meal, PlanEntry, Profile, Theme } from './lib/types'
 
 const AddFoodModal = lazy(() => import('./components/AddFoodModal'))
 
-type Page = 'today' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
+type Page = 'today' | 'calendar' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
 
 const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'today', label: 'Сегодня', icon: CalendarDays },
+  { page: 'calendar', label: 'Календарь', icon: CalendarRange },
   { page: 'planner', label: 'Планер', icon: ClipboardList },
   { page: 'products', label: 'Продукты', icon: Package },
   { page: 'report', label: 'Отчёт', icon: FileText },
@@ -39,7 +42,7 @@ const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'settings', label: 'Настройки', icon: Settings },
 ]
 
-const MOBILE_NAV = NAV.filter((item) => item.page !== 'profile' && item.page !== 'settings')
+const MOBILE_NAV = NAV.filter((item) => !['calendar', 'profile', 'settings'].includes(item.page))
 
 const THEME_KEY = 'nutritrack-theme'
 const THEME_REV_KEY = 'nutritrack-theme-rev'
@@ -123,6 +126,13 @@ export default function App() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(''), 2800)
   }, [])
+
+  const openDay = useCallback((key: string) => {
+    setDate(key)
+    setPage('report')
+  }, [])
+
+  const openCalendar = useCallback(() => setPage('calendar'), [])
 
   const createEntry = async (food: Food, grams: number, meal: Meal, time?: string) => {
     const nutrition = nutritionForGrams(food, grams)
@@ -267,6 +277,8 @@ export default function App() {
           <TodayPage
             date={date}
             onChangeDate={setDate}
+            onOpenCalendar={openCalendar}
+            onOpenDay={openDay}
             entries={entries ?? []}
             profile={profile}
             targets={targets}
@@ -276,11 +288,14 @@ export default function App() {
             onOpenProducts={() => setPage('products')}
           />
         )
+      case 'calendar':
+        return <CalendarPage date={date} target={targets.calories} onOpenDay={openDay} />
       case 'planner':
         return (
           <PlannerPage
             date={date}
             onChangeDate={setDate}
+            onOpenCalendar={openCalendar}
             plans={plans ?? []}
             targets={targets}
             onAdd={(meal) => setAddState({ meal, mode: 'plan' })}
@@ -303,6 +318,7 @@ export default function App() {
           <ReportPage
             date={date}
             onChangeDate={setDate}
+            onOpenCalendar={openCalendar}
             entries={entries ?? []}
             profile={profile}
             targets={targets}

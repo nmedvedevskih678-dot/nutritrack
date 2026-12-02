@@ -4911,3 +4911,115 @@ textarea:focus {
     border: 0;
   }
 }
+
+/* ─────────────────────────────────────────────
+   Calendar page + visible no-data days
+   ───────────────────────────────────────────── */
+
+.calendar-page {
+  gap: 20px;
+}
+
+.calendar-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 4px 2px 0;
+}
+
+.calendar-hero h1 {
+  margin: 4px 0 8px;
+}
+
+.calendar-hero p {
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.calendar-page .month-overview {
+  width: 100%;
+}
+
+.calendar-page .month-day {
+  min-height: 74px;
+}
+
+.calendar-page .month-overview .month-chart {
+  height: 110px;
+}
+
+.calendar-page .month-grid {
+  gap: 8px;
+}
+
+/* Days without entries are real buttons, not holes. */
+.month-day.is-blank {
+  visibility: visible;
+  pointer-events: auto;
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.month-day.is-blank .month-day-num {
+  color: var(--text);
+}
+
+.month-day.is-blank .month-day-kcal {
+  color: var(--muted-2);
+}
+
+.month-day.is-blank:hover {
+  border-color: var(--ink);
+  background: var(--amber-soft);
+  transform: translate(-1px, -1px);
+  box-shadow: 2px 2px 0 var(--pop-shadow);
+}
+
+.month-day.is-blank.is-selected {
+  border-color: var(--ink);
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.month-day.is-blank.is-selected .month-day-num,
+.month-day.is-blank.is-selected .month-day-kcal {
+  color: var(--on-amber);
+}
+
+.date-nav-trigger {
+  cursor: pointer;
+  border-radius: 10px;
+}
+
+.date-nav-trigger:focus-visible {
+  outline: 2px solid var(--success);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .calendar-hero {
+    align-items: flex-start;
+  }
+
+  .calendar-hero .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .calendar-page .month-day {
+    min-height: 58px;
+  }
+
+  .calendar-page .month-overview .month-chart {
+    height: 90px;
+  }
+
+  .calendar-page .month-grid {
+    gap: 6px;
+  }
+}

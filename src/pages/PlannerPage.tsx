@@ -7,6 +7,7 @@ import { formatNumber } from '../lib/format'
 interface PlannerPageProps {
   date: string
   onChangeDate: (date: string) => void
+  onOpenCalendar: () => void
   plans: PlanEntry[]
   targets: Targets
   onAdd: (meal: Meal) => void
@@ -18,6 +19,7 @@ interface PlannerPageProps {
 export default function PlannerPage({
   date,
   onChangeDate,
+  onOpenCalendar,
   plans,
   targets,
   onAdd,
@@ -31,7 +33,7 @@ export default function PlannerPage({
 
   return (
     <div className="page planner-page">
-      <DateNav date={date} onChange={onChangeDate} />
+      <DateNav date={date} onChange={onChangeDate} onOpenCalendar={onOpenCalendar} />
 
       <section className="plan-hero">
         <div className="plan-hero-copy">

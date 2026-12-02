@@ -9,13 +9,14 @@ import { downloadBlob } from '../lib/download'
 interface ReportPageProps {
   date: string
   onChangeDate: (date: string) => void
+  onOpenCalendar: () => void
   entries: Entry[]
   profile: Profile
   targets: Targets
   onToast: (message: string) => void
 }
 
-export default function ReportPage({ date, onChangeDate, entries, profile, targets, onToast }: ReportPageProps) {
+export default function ReportPage({ date, onChangeDate, onOpenCalendar, entries, profile, targets, onToast }: ReportPageProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const totals = totalsFor(entries)
@@ -63,7 +64,7 @@ export default function ReportPage({ date, onChangeDate, entries, profile, targe
 
   return (
     <div className="page report-page">
-      <DateNav date={date} onChange={onChangeDate} />
+      <DateNav date={date} onChange={onChangeDate} onOpenCalendar={onOpenCalendar} />
 
       <section className="report-hero">
         <div>
