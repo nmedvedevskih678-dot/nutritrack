@@ -64,8 +64,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: [],
-        navigateFallback: null,
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,ttf,jpg,jpeg,webp}'],
+        navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
