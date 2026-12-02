@@ -12,10 +12,13 @@ const pagesBase =
 
 export default defineConfig({
   base: pagesBase,
+  define: {
+    __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '1.0.0'),
+  },
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       manifest: {
         id: './',
         name: 'NutriTrack — дневник питания',
@@ -68,14 +71,6 @@ export default defineConfig({
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
         runtimeCaching: [
-          {
-            urlPattern: ({ request }) => request.mode === 'navigate',
-            handler: 'NetworkFirst',
-            options: {
-              cacheName: 'nutritrack-pages',
-              networkTimeoutSeconds: 4,
-            },
-          },
           {
             urlPattern: ({ request, url }) =>
               ['script', 'style', 'font', 'image'].includes(request.destination) ||

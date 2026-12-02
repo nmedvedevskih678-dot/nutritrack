@@ -4927,6 +4927,52 @@ textarea:focus {
   }
 }
 
+/* PWA update banner */
+
+.pwa-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--amber-soft);
+  box-shadow: 3px 3px 0 var(--pop-shadow);
+}
+
+.pwa-banner strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.pwa-banner span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.pwa-banner .button {
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .pwa-banner {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .pwa-banner .button {
+    width: 100%;
+  }
+}
+
 /* ─────────────────────────────────────────────
    Calendar page + visible no-data days
    ───────────────────────────────────────────── */

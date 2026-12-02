@@ -1,8 +1,9 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { Database, Download, HardDrive, Moon, RotateCcw, ShieldCheck, Sun, Upload } from 'lucide-react'
+import { Database, Download, HardDrive, Moon, RefreshCw, RotateCcw, ShieldCheck, Sun, Upload } from 'lucide-react'
 import InstallCard from '../components/InstallCard'
 import { exportBackup, importBackup, resetEverything, type BackupData } from '../lib/db'
 import { downloadBlob } from '../lib/download'
+import { updateSW } from '../lib/pwa'
 import type { Theme } from '../lib/types'
 
 interface SettingsPageProps {
@@ -65,6 +66,38 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
     onToast(granted ? 'Хранилище защищено от автоматической очистки' : 'Браузер не разрешил постоянное хранилище')
   }
 
+  const checkUpdate = async () => {
+    setBusy(true)
+    try {
+      if (!navigator.onLine) {
+        onToast('Нет интернета — проверьте подключение')
+        return
+      }
+      const registration = await navigator.serviceWorker?.getRegistration()
+      if (!registration) {
+        onToast('Офлайн-режим ещё не готов. Откройте приложение онлайн.')
+        return
+      }
+      await registration.update()
+      onToast('Проверка завершена. Если обновление есть — нажмите «Обновить приложение».')
+    } catch {
+      onToast('Не удалось проверить обновление')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const applyUpdate = async () => {
+    setBusy(true)
+    try {
+      await updateSW(true)
+    } catch {
+      onToast('Не удалось применить обновление')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="page settings-page">
       <section className="settings-hero">
@@ -97,6 +130,33 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
               <Sun size={20} />
               <strong>Светлая</strong>
               <span>Для дневного света</span>
+            </button>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Приложение</span>
+              <h2>Версия и офлайн</h2>
+            </div>
+            <RefreshCw size={18} />
+          </div>
+          <p className="panel-text">
+            Версия {__APP_VERSION__}. {navigator.onLine ? 'Сейчас есть интернет.' : 'Нет сети — приложение работает офлайн.'}
+          </p>
+          <p className="panel-text">
+            Офлайн-режим включается после первого онлайн-запуска. Если приложение не открывается без сети,
+            обновите его онлайн один раз — затем оно снова будет работать офлайн.
+          </p>
+          <div className="button-row">
+            <button type="button" className="button secondary" onClick={() => void checkUpdate()} disabled={busy}>
+              <RefreshCw size={16} />
+              Проверить обновление
+            </button>
+            <button type="button" className="button primary" onClick={() => void applyUpdate()} disabled={busy}>
+              <Download size={16} />
+              Обновить приложение
             </button>
           </div>
         </section>

@@ -10,6 +10,7 @@ import {
   Moon,
   Package,
   Plus,
+  RefreshCw,
   Settings,
   ShieldCheck,
   Sun,
@@ -26,6 +27,7 @@ import ProfileSetup from './components/ProfileSetup'
 import { db, createId, defaultProfile, ensureSeeded, saveProfile, saveTheme } from './lib/db'
 import { calculateTargets, nutritionForGrams } from './lib/nutrition'
 import { dateKey } from './lib/date'
+import { updateSW } from './lib/pwa'
 import type { Food, Meal, PlanEntry, Profile, Theme } from './lib/types'
 
 const AddFoodModal = lazy(() => import('./components/AddFoodModal'))
@@ -79,6 +81,7 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const [ready, setReady] = useState(false)
   const [toast, setToast] = useState('')
+  const [updateReady, setUpdateReady] = useState(false)
   const [addState, setAddState] = useState<AddState | null>(null)
   const toastTimer = useRef<number | null>(null)
 
@@ -126,6 +129,17 @@ export default function App() {
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(''), 2800)
   }, [])
+
+  useEffect(() => {
+    const onUpdate = () => setUpdateReady(true)
+    const onOffline = () => showToast('Приложение готово к офлайну')
+    window.addEventListener('nutritrack:pwa-update', onUpdate)
+    window.addEventListener('nutritrack:offline-ready', onOffline)
+    return () => {
+      window.removeEventListener('nutritrack:pwa-update', onUpdate)
+      window.removeEventListener('nutritrack:offline-ready', onOffline)
+    }
+  }, [showToast])
 
   const openDay = useCallback((key: string) => {
     setDate(key)
@@ -404,6 +418,19 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {updateReady && (
+          <div className="pwa-banner" role="status">
+            <div>
+              <strong>Доступно обновление</strong>
+              <span>Обновите приложение, чтобы офлайн-режим работал в новой версии.</span>
+            </div>
+            <button type="button" className="button primary small" onClick={() => void updateSW(true)}>
+              <RefreshCw size={15} />
+              Обновить
+            </button>
+          </div>
+        )}
 
         <main>{pageContent}</main>
 
