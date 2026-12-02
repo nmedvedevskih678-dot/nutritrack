@@ -6,6 +6,7 @@ import DateNav from '../components/DateNav'
 import type { Entry, Meal, Profile, Targets } from '../lib/types'
 import { MEAL_ORDER, remainingCalories, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import MonthOverview from '../components/MonthOverview'
 import { useCountUp } from '../lib/useCountUp'
 
 interface TodayPageProps {
@@ -115,6 +116,8 @@ export default function TodayPage({
           />
         ))}
       </div>
+
+      <MonthOverview date={date} target={targets.calories} onSelectDate={onChangeDate} />
 
       <p className="page-note">
         Норма рассчитана для {profile.sex === 'male' ? 'мужчины' : 'женщины'} {profile.age} лет, {profile.heightCm} см,{' '}

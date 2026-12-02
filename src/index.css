@@ -3260,6 +3260,178 @@ textarea {
   background: var(--surface);
 }
 
+/* Big month calendar with daily calories */
+.month-overview {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.month-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: capitalize;
+}
+.month-nav {
+  display: flex;
+  gap: 6px;
+}
+.month-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.month-legend b {
+  color: var(--text);
+  font-weight: 700;
+}
+.month-chart {
+  width: 100%;
+}
+.month-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.month-chart-bar {
+  fill: var(--success);
+  opacity: 0.82;
+  transition: opacity var(--motion-state) var(--ease-standard);
+}
+.month-chart-bar.is-over {
+  fill: var(--warning);
+}
+.month-chart-bar.is-empty {
+  fill: var(--border-strong);
+  opacity: 0.45;
+}
+.month-chart-limit {
+  stroke: var(--warning);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.month-grid-head {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.month-grid-head span {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  animation: ep-rise-soft var(--motion-state) var(--ease-standard) both;
+}
+.month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  min-height: 62px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-state) var(--ease-standard),
+    background var(--motion-state) var(--ease-standard),
+    transform var(--motion-state) var(--ease-standard);
+}
+.month-day:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-3);
+  transform: translateY(-1px);
+}
+.month-day.is-blank,
+.month-day.is-empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+.month-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--success);
+}
+.month-day.is-selected {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+.month-day.is-over .month-day-kcal {
+  color: var(--warning);
+}
+.month-day-num {
+  font-size: 12px;
+  font-weight: 800;
+}
+.month-day-kcal {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--success);
+}
+.month-day.is-empty-day .month-day-kcal {
+  color: var(--muted);
+  font-weight: 500;
+}
+.month-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+.month-summary b {
+  color: var(--text);
+  font-weight: 700;
+}
+@media (max-width: 560px) {
+  .month-overview {
+    padding: 16px 14px;
+  }
+  .month-grid,
+  .month-grid-head {
+    gap: 4px;
+  }
+  .month-day {
+    min-height: 52px;
+    padding: 6px;
+    border-radius: 10px;
+  }
+  .month-day-num {
+    font-size: 11px;
+  }
+  .month-day-kcal {
+    font-size: 10px;
+  }
+}
+
 /* Emerald Plate — animated calendar */
 .date-nav-center {
   position: relative;
