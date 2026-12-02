@@ -319,7 +319,6 @@ export default function App() {
             date={date}
             onChangeDate={setDate}
             onOpenCalendar={openCalendar}
-            entries={entries ?? []}
             profile={profile}
             targets={targets}
             onToast={showToast}

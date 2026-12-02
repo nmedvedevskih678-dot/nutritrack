@@ -55,7 +55,9 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
   const totalMonth = kcalValues.reduce((sum, value) => sum + value, 0)
   const daysWithData = kcalValues.length
   const avg = daysWithData ? Math.round(totalMonth / daysWithData) : 0
-  const overDays = kcalValues.filter((value) => value > target).length
+  const underLimit = target * 0.95
+  const overLimit = target * 1.05
+  const overDays = kcalValues.filter((value) => value > overLimit).length
 
   const offset = (new Date(year, monthIndex, 1).getDay() + 6) % 7
   const cells: Array<number | null> = [
@@ -103,6 +105,12 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
         <span>Перебор <b>{overDays} дн.</b></span>
       </div>
 
+      <div className="month-status-legend" aria-label="Статусы дней">
+        <span><i className="status-dot status-dot--good" /> Добор ±5%</span>
+        <span><i className="status-dot status-dot--under" /> Недобор</span>
+        <span><i className="status-dot status-dot--over" /> Перебор</span>
+      </div>
+
       <div className="month-chart">
         <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="none" role="img" aria-label="Калории по дням месяца и лимит">
           <line className="month-chart-limit" x1={0} x2={chartWidth} y1={limitY} y2={limitY} />
@@ -113,7 +121,7 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
             const className =
               value === 0
                 ? 'month-chart-bar is-empty'
-                : value > target
+                : value > overLimit
                   ? 'month-chart-bar is-over'
                   : 'month-chart-bar'
             return (
@@ -147,8 +155,15 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
           const classes = ['month-day']
           if (key === date) classes.push('is-selected')
           if (isToday(key)) classes.push('is-today')
-          if (value !== undefined && value > target) classes.push('is-over')
-          if (value === undefined) classes.push('is-blank')
+          if (value === undefined) {
+            classes.push('is-blank')
+          } else if (value < underLimit) {
+            classes.push('is-under')
+          } else if (value > overLimit) {
+            classes.push('is-over')
+          } else {
+            classes.push('is-on')
+          }
           return (
             <button
               type="button"
