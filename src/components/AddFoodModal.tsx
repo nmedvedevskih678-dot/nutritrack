@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Check, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
 import Modal from './Modal'
@@ -59,6 +60,8 @@ export default function AddFoodModal({
   const [timeMode, setTimeMode] = useState<'now' | 'custom'>('now')
   const [time, setTime] = useState('')
   const [timeOpen, setTimeOpen] = useState(false)
+  const [timePopoverPos, setTimePopoverPos] = useState<{ top: number; left: number; width: number } | null>(null)
+  const timeTriggerRef = useRef<HTMLButtonElement>(null)
   const [adding, setAdding] = useState(false)
   const [barcode, setBarcode] = useState('')
   const [barcodeBusy, setBarcodeBusy] = useState(false)
@@ -284,8 +287,25 @@ export default function AddFoodModal({
                   <div className="time-field">
                     <button
                       type="button"
+                      ref={timeTriggerRef}
                       className="time-trigger"
-                      onClick={() => setTimeOpen((open) => !open)}
+                      onClick={() => {
+                        if (timeOpen) {
+                          setTimeOpen(false)
+                          return
+                        }
+                        const trigger = timeTriggerRef.current
+                        if (!trigger) return
+                        const rect = trigger.getBoundingClientRect()
+                        const width = Math.min(Math.max(rect.width, 260), window.innerWidth - 24)
+                        const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12)
+                        const estimated = 280
+                        const top = window.innerHeight - rect.bottom < estimated + 12
+                          ? Math.max(12, rect.top - estimated - 8)
+                          : rect.bottom + 8
+                        setTimePopoverPos({ top, left, width })
+                        setTimeOpen(true)
+                      }}
                       aria-haspopup="dialog"
                       aria-expanded={timeOpen}
                       aria-label={time ? `Время приёма пищи ${time}` : 'Выбрать время приёма пищи'}
@@ -294,8 +314,13 @@ export default function AddFoodModal({
                         {time || 'Без времени'}
                       </span>
                     </button>
-                    {timeOpen && (
-                      <div className="time-popover" role="dialog" aria-label="Выбор времени">
+                    {timeOpen && timePopoverPos && createPortal(
+                      <div
+                        className="time-popover time-popover--fixed"
+                        role="dialog"
+                        aria-label="Выбор времени"
+                        style={{ top: timePopoverPos.top, left: timePopoverPos.left, width: timePopoverPos.width }}
+                      >
                         <div className="time-cols">
                           <div className="time-col">
                             <span className="time-col-label">Часы</span>
@@ -334,7 +359,8 @@ export default function AddFoodModal({
                         <button type="button" className="time-popover-done" onClick={() => setTimeOpen(false)}>
                           Готово
                         </button>
-                      </div>
+                      </div>,
+                      document.body,
                     )}
                   </div>
                   <button

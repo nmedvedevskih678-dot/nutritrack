@@ -3259,6 +3259,15 @@ textarea {
   border-color: var(--border-strong);
   background: var(--surface);
 }
+.time-popover--fixed {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  z-index: 5000;
+  transform: none;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+}
 
 /* Big month calendar with daily calories */
 .month-overview {
