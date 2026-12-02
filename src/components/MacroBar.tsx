@@ -9,7 +9,8 @@ interface MacroBarProps {
 }
 
 export default function MacroBar({ label, value, target, color, unit = 'г' }: MacroBarProps) {
-  const percent = target > 0 ? Math.min((value / target) * 100, 100) : 0
+  const rawPercent = target > 0 ? Math.round((value / target) * 100) : 0
+  const width = Math.min(rawPercent, 100)
   const over = value > target
 
   return (
@@ -21,10 +22,11 @@ export default function MacroBar({ label, value, target, color, unit = 'г' }: M
         </span>
         <span className={over ? 'macro-value is-over' : 'macro-value'}>
           {formatNumber(value, 1)} / {formatNumber(target, 0)} {unit}
+          <em className="macro-percent">{rawPercent}%</em>
         </span>
       </div>
       <div className="macro-track">
-        <span style={{ width: `${percent}%`, background: over ? 'var(--warning)' : color }} />
+        <span style={{ width: `${width}%`, background: over ? 'var(--warning)' : color }} />
       </div>
     </div>
   )

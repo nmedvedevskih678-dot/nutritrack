@@ -41,6 +41,7 @@ export interface Entry {
   id: string
   date: string
   meal: Meal
+  time?: string
   foodId?: string
   foodName: string
   grams: number
@@ -59,6 +60,7 @@ export interface PlanEntry {
   id: string
   date: string
   meal: Meal
+  time?: string
   foodId?: string
   foodName: string
   grams: number

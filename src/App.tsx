@@ -111,12 +111,13 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(''), 2800)
   }, [])
 
-  const createEntry = async (food: Food, grams: number, meal: Meal) => {
+  const createEntry = async (food: Food, grams: number, meal: Meal, time?: string) => {
     const nutrition = nutritionForGrams(food, grams)
     await db.entries.add({
       id: createId(),
       date,
       meal,
+      ...(time ? { time } : {}),
       foodId: food.id,
       foodName: food.name,
       grams,
@@ -129,12 +130,13 @@ export default function App() {
     })
   }
 
-  const createPlan = async (food: Food, grams: number, meal: Meal) => {
+  const createPlan = async (food: Food, grams: number, meal: Meal, time?: string) => {
     const nutrition = nutritionForGrams(food, grams)
     await db.plans.add({
       id: createId(),
       date,
       meal,
+      ...(time ? { time } : {}),
       foodId: food.id,
       foodName: food.name,
       grams,
@@ -148,13 +150,13 @@ export default function App() {
     })
   }
 
-  const handleModalAdd = async (food: Food, grams: number) => {
+  const handleModalAdd = async (food: Food, grams: number, time?: string) => {
     if (!addState) return
     if (addState.mode === 'plan') {
-      await createPlan(food, grams, addState.meal)
+      await createPlan(food, grams, addState.meal, time)
       showToast(`В плане: ${food.name}`)
     } else {
-      await createEntry(food, grams, addState.meal)
+      await createEntry(food, grams, addState.meal, time)
       showToast(`Добавлено: ${food.name}`)
     }
   }

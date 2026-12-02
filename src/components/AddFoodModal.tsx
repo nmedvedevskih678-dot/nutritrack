@@ -19,13 +19,25 @@ interface AddFoodModalProps {
   initialFood?: Food | null
   initialTab?: Tab
   onClose: () => void
-  onAdd: (food: Food, grams: number) => Promise<void>
+  onAdd: (food: Food, grams: number, time?: string) => Promise<void>
 }
 
 const SOURCE_LABEL = {
   starter: 'База',
   off: 'Open Food Facts',
   custom: 'Мой продукт',
+}
+
+const MEAL_DEFAULT_TIME: Record<Meal, string> = {
+  breakfast: '08:00',
+  lunch: '13:00',
+  dinner: '19:00',
+  snack: '16:00',
+}
+
+function nowHHmm() {
+  const date = new Date()
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 function FieldError({ children }: { children: ReactNode }) {
@@ -44,6 +56,8 @@ export default function AddFoodModal({
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Food | null>(null)
   const [grams, setGrams] = useState('100')
+  const [timeMode, setTimeMode] = useState<'now' | 'custom'>('now')
+  const [time, setTime] = useState('')
   const [adding, setAdding] = useState(false)
   const [barcode, setBarcode] = useState('')
   const [barcodeBusy, setBarcodeBusy] = useState(false)
@@ -87,6 +101,8 @@ export default function AddFoodModal({
     setScannerOpen(false)
     setCustomError('')
     setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    setTimeMode('now')
+    setTime(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
     if (initialFood) {
       setSelected(initialFood)
       setGrams(String(initialFood.servingGrams ?? 100))
@@ -94,7 +110,7 @@ export default function AddFoodModal({
       setSelected(null)
       setGrams('100')
     }
-  }, [open, initialFood, initialTab])
+  }, [open, initialFood, initialTab, meal])
 
   const gramsNumber = parseDecimal(grams)
   const preview = selected && gramsNumber > 0 ? nutritionForGrams(selected, gramsNumber) : null
@@ -109,7 +125,7 @@ export default function AddFoodModal({
     if (!selected || !Number.isFinite(gramsNumber) || gramsNumber <= 0 || adding) return
     setAdding(true)
     try {
-      await onAdd(selected, gramsNumber)
+      await onAdd(selected, gramsNumber, timeMode === 'custom' ? time || undefined : nowHHmm())
       onClose()
     } finally {
       setAdding(false)
@@ -237,6 +253,45 @@ export default function AddFoodModal({
             <div className="per-100">
               На 100 г: {formatNumber(selected.kcal100, 1)} ккал · Б {formatNumber(selected.protein100, 1)} г · Ж{' '}
               {formatNumber(selected.fat100, 1)} г · У {formatNumber(selected.carbs100, 1)} г
+            </div>
+            <div className="meal-time">
+              <div className="meal-time-head">
+                <span className="field-label">Когда</span>
+                <div className="segmented segmented--compact" role="group" aria-label="Время приёма пищи">
+                  <button
+                    type="button"
+                    className={timeMode === 'now' ? 'active' : ''}
+                    onClick={() => setTimeMode('now')}
+                  >
+                    Сейчас
+                  </button>
+                  <button
+                    type="button"
+                    className={timeMode === 'custom' ? 'active' : ''}
+                    onClick={() => {
+                      setTimeMode('custom')
+                      if (!time) setTime(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
+                    }}
+                  >
+                    Указать
+                  </button>
+                </div>
+              </div>
+              {timeMode === 'custom' ? (
+                <div className="meal-time-row">
+                  <input
+                    type="time"
+                    value={time}
+                    onChange={(event) => setTime(event.target.value)}
+                    aria-label="Время приёма пищи"
+                  />
+                  <button type="button" className="text-button" onClick={() => setTime('')}>
+                    Без времени
+                  </button>
+                </div>
+              ) : (
+                <p className="meal-time-hint">Запишется текущее время — {nowHHmm()}</p>
+              )}
             </div>
             <button
               type="button"

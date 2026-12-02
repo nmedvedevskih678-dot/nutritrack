@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { formatNumber } from '../lib/format'
 
 interface CalorieRingProps {
@@ -14,9 +14,14 @@ export default function CalorieRing({ consumed, target, size = 196 }: CalorieRin
   const safeTarget = Math.max(target, 1)
   const progress = Math.min(consumed / safeTarget, 1)
   const over = consumed > target
-  const remaining = Math.round(target - consumed)
   const offset = CIRCUMFERENCE * (1 - progress)
   const color = over ? 'var(--warning)' : 'var(--success)'
+  const [drawn, setDrawn] = useState(false)
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => setDrawn(true))
+    return () => cancelAnimationFrame(raf)
+  }, [])
 
   return (
     <div
@@ -32,7 +37,7 @@ export default function CalorieRing({ consumed, target, size = 196 }: CalorieRin
           cy="90"
           r={RADIUS}
           strokeDasharray={CIRCUMFERENCE}
-          strokeDashoffset={offset}
+          strokeDashoffset={drawn ? offset : CIRCUMFERENCE}
         />
       </svg>
       <div className="ring-center">
@@ -40,11 +45,6 @@ export default function CalorieRing({ consumed, target, size = 196 }: CalorieRin
         <span className="ring-unit">ккал</span>
         <span className="ring-target">из {formatNumber(target, 0)}</span>
       </div>
-      <span className="ring-remaining">
-        {remaining >= 0
-          ? `Осталось ${formatNumber(remaining, 0)} ккал`
-          : `Перебор ${formatNumber(Math.abs(remaining), 0)} ккал`}
-      </span>
     </div>
   )
 }

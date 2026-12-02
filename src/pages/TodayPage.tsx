@@ -6,6 +6,7 @@ import DateNav from '../components/DateNav'
 import type { Entry, Meal, Profile, Targets } from '../lib/types'
 import { MEAL_ORDER, remainingCalories, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import { useCountUp } from '../lib/useCountUp'
 
 interface TodayPageProps {
   date: string
@@ -41,12 +42,14 @@ export default function TodayPage({
   const totals = totalsFor(entries)
   const remaining = remainingCalories(targets, totals)
   const percent = targets.calories > 0 ? Math.round((totals.kcal / targets.calories) * 100) : 0
+  const animatedRemaining = useCountUp(remaining)
+  const animatedConsumed = useCountUp(totals.kcal)
 
   return (
     <div className="page today-page">
-      <DateNav date={date} onChange={onChangeDate} />
+      <DateNav key={`date-${date}`} date={date} onChange={onChangeDate} />
 
-      <section className="today-hero">
+      <section className="today-hero" key={`hero-${date}`}>
         <div className="hero-ring">
           <CalorieRing consumed={totals.kcal} target={targets.calories} />
         </div>
@@ -56,9 +59,7 @@ export default function TodayPage({
             {greeting()}
           </span>
           <h1>
-            {remaining >= 0
-              ? `Можно ещё ${formatNumber(remaining, 0)} ккал`
-              : `Перебор ${formatNumber(Math.abs(remaining), 0)} ккал`}
+            {remaining >= 0 ? 'Осталось' : 'Перебор'} {formatNumber(Math.abs(animatedRemaining), 0)} ккал
           </h1>
           <p>
             {entries.length
@@ -66,7 +67,7 @@ export default function TodayPage({
               : 'День только начинается. Добавьте первый приём пищи, и здесь появится статистика.'}
           </p>
 
-          <div className="hero-kpis">
+          <div className="hero-kpis hero-kpis--two">
             <div className="hero-kpi">
               <span>Норма</span>
               <strong>{formatNumber(targets.calories, 0)}</strong>
@@ -74,12 +75,7 @@ export default function TodayPage({
             </div>
             <div className="hero-kpi">
               <span>Съедено</span>
-              <strong>{formatNumber(totals.kcal, 0)}</strong>
-              <small>ккал</small>
-            </div>
-            <div className="hero-kpi">
-              <span>Остаток</span>
-              <strong className={remaining < 0 ? 'is-over' : ''}>{formatNumber(remaining, 0)}</strong>
+              <strong>{formatNumber(animatedConsumed, 0)}</strong>
               <small>ккал</small>
             </div>
           </div>
@@ -106,12 +102,13 @@ export default function TodayPage({
         </button>
       </div>
 
-      <div className="meals-grid">
+      <div className="meals-grid" key={`meals-${date}`}>
         {MEAL_ORDER.map((meal) => (
           <MealCard
             key={meal}
             meal={meal}
             entries={entries.filter((entry) => entry.meal === meal)}
+            dayKcal={totals.kcal}
             onAdd={() => onAdd(meal)}
             onUpdateGrams={onUpdateGrams}
             onDelete={onDelete}

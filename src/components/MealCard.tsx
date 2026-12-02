@@ -13,14 +13,19 @@ const MEAL_ICON = {
 interface MealCardProps {
   meal: Meal
   entries: Entry[]
+  dayKcal?: number
   onAdd: () => void
   onUpdateGrams: (id: string, grams: number) => void
   onDelete: (id: string) => void
 }
 
-export default function MealCard({ meal, entries, onAdd, onUpdateGrams, onDelete }: MealCardProps) {
+const entryTime = (entry: Entry) => entry.time || entry.createdAt.slice(11, 16)
+
+export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGrams, onDelete }: MealCardProps) {
   const Icon = MEAL_ICON[meal] ?? Apple
   const totals = totalsFor(entries)
+  const share = dayKcal > 0 ? Math.round((totals.kcal / dayKcal) * 100) : 0
+  const sortedEntries = [...entries].sort((a, b) => entryTime(a).localeCompare(entryTime(b)))
 
   return (
     <section className="meal-card">
@@ -36,16 +41,24 @@ export default function MealCard({ meal, entries, onAdd, onUpdateGrams, onDelete
               : 'Пока ничего не добавлено'}
           </p>
         </div>
+        {entries.length > 0 && (
+          <span className="meal-share" title={`${share}% дневной калорийности`}>
+            {share}%
+          </span>
+        )}
         <button type="button" className="icon-button add-meal" onClick={onAdd} aria-label={`Добавить в ${MEAL_LABELS[meal]}`}>
           <Plus size={18} />
         </button>
       </header>
 
       <div className="meal-rows">
-        {entries.map((entry) => (
+        {sortedEntries.map((entry) => (
           <div className="meal-row" key={entry.id}>
             <div className="meal-row-main">
-              <span className="meal-row-name" title={entry.foodName}>{entry.foodName}</span>
+              <span className="meal-row-name" title={entry.foodName}>
+                <span className="meal-row-time">{entryTime(entry)}</span>
+                {entry.foodName}
+              </span>
               <span className="meal-row-macros">
                 Б {formatNumber(entry.protein, 1)} · Ж {formatNumber(entry.fat, 1)} · У {formatNumber(entry.carbs, 1)}
               </span>
