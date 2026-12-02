@@ -50,8 +50,6 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
   }, [monthEntries])
 
   const kcalValues = [...byDay.values()]
-  const maxKcal = kcalValues.length ? Math.max(...kcalValues) : 0
-  const chartMax = Math.max(target, maxKcal, 1)
   const totalMonth = kcalValues.reduce((sum, value) => sum + value, 0)
   const daysWithData = kcalValues.length
   const avg = daysWithData ? Math.round(totalMonth / daysWithData) : 0
@@ -65,12 +63,6 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ]
   while (cells.length % 7 !== 0) cells.push(null)
-
-  const chartWidth = daysInMonth * 12
-  const chartHeight = 90
-  const barBottom = 78
-  const barMaxHeight = 64
-  const limitY = barBottom - (target / chartMax) * barMaxHeight
 
   return (
     <section className="month-overview">
@@ -111,34 +103,6 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
         <span><i className="status-dot status-dot--over" /> Перебор</span>
       </div>
 
-      <div className="month-chart">
-        <svg viewBox={`0 0 ${chartWidth} ${chartHeight}`} preserveAspectRatio="none" role="img" aria-label="Калории по дням месяца и лимит">
-          <line className="month-chart-limit" x1={0} x2={chartWidth} y1={limitY} y2={limitY} />
-          {Array.from({ length: daysInMonth }, (_, i) => {
-            const key = dateKey(new Date(year, monthIndex, i + 1))
-            const value = byDay.get(key) ?? 0
-            const height = (value / chartMax) * barMaxHeight
-            const className =
-              value === 0
-                ? 'month-chart-bar is-empty'
-                : value > overLimit
-                  ? 'month-chart-bar is-over'
-                  : 'month-chart-bar'
-            return (
-              <rect
-                key={key}
-                className={className}
-                x={i * 12 + 2}
-                y={barBottom - height}
-                width={8}
-                height={Math.max(height, value > 0 ? 2 : 1)}
-                rx={2}
-              />
-            )
-          })}
-        </svg>
-      </div>
-
       <div className="month-grid-head">
         {WEEKDAYS.map((weekday) => (
           <span key={weekday}>{weekday}</span>
@@ -174,6 +138,11 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
             >
               <span className="month-day-num">{day}</span>
               <span className="month-day-kcal">{value === undefined ? '—' : formatNumber(value, 0)}</span>
+              {value !== undefined && (
+                <span className="month-day-bar" aria-hidden="true">
+                  <span style={{ width: `${Math.min(100, Math.round((value / Math.max(target, 1)) * 100))}%` }} />
+                </span>
+              )}
             </button>
           )
         })}
