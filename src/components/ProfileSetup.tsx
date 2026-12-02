@@ -9,6 +9,7 @@ import {
   profileComplete,
 } from '../lib/nutrition'
 import { formatNumber, parseDecimal } from '../lib/format'
+import NumberField from './NumberField'
 
 interface ProfileSetupProps {
   initial: Profile
@@ -78,34 +79,15 @@ export default function ProfileSetup({ initial, onSave }: ProfileSetupProps) {
           <div className="field-grid three">
             <label className="field">
               <span className="field-label">Возраст, лет</span>
-              <input
-                type="number"
-                min="14"
-                max="100"
-                value={profile.age}
-                onChange={(event) => update('age', Number(event.target.value))}
-              />
+              <NumberField value={profile.age} onChange={(value) => update('age', value)} min={14} max={100} ariaLabel="Возраст, лет" />
             </label>
             <label className="field">
               <span className="field-label">Рост, см</span>
-              <input
-                type="number"
-                min="120"
-                max="230"
-                value={profile.heightCm}
-                onChange={(event) => update('heightCm', Number(event.target.value))}
-              />
+              <NumberField value={profile.heightCm} onChange={(value) => update('heightCm', value)} min={120} max={230} ariaLabel="Рост, см" />
             </label>
             <label className="field">
               <span className="field-label">Вес, кг</span>
-              <input
-                type="number"
-                min="35"
-                max="250"
-                step="0.1"
-                value={profile.weightKg}
-                onChange={(event) => update('weightKg', Number(event.target.value))}
-              />
+              <NumberField value={profile.weightKg} onChange={(value) => update('weightKg', value)} min={35} max={250} step={0.1} ariaLabel="Вес, кг" />
             </label>
           </div>
 

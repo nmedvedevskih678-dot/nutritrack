@@ -3259,6 +3259,110 @@ textarea {
   border-color: var(--border-strong);
   background: var(--surface);
 }
+
+/* Emerald Plate — animated calendar */
+.date-nav-center {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+.date-nav-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--motion-state) var(--ease-standard);
+}
+.date-nav-trigger:hover {
+  background: var(--surface-2);
+}
+.calendar-popover {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 10px);
+  left: 50%;
+  width: 304px;
+  max-width: min(304px, calc(100vw - 32px));
+  padding: 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  animation: ep-rise-soft var(--motion-state) var(--ease-standard) both;
+}
+.calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.calendar-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-transform: capitalize;
+}
+.calendar-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+.calendar-weekdays span {
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  margin-top: 6px;
+  animation: ep-rise-soft var(--motion-state) var(--ease-standard) both;
+}
+.calendar-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background var(--motion-state) var(--ease-standard),
+    color var(--motion-state) var(--ease-standard);
+}
+.calendar-day:hover {
+  background: var(--surface-2);
+}
+.calendar-day.is-empty {
+  visibility: hidden;
+  pointer-events: none;
+}
+.calendar-day.is-today {
+  box-shadow: inset 0 0 0 1px var(--success);
+  color: var(--success);
+}
+.calendar-day.is-selected {
+  background: var(--success);
+  color: #04130f;
+}
 .time-clear {
   flex: none;
   min-height: 42px;

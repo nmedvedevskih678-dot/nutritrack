@@ -9,6 +9,7 @@ import {
 } from '../lib/nutrition'
 import { formatShortDate } from '../lib/date'
 import { formatNumber, parseDecimal } from '../lib/format'
+import NumberField from '../components/NumberField'
 
 interface ProfilePageProps {
   profile: Profile
@@ -110,15 +111,15 @@ export default function ProfilePage({
           <div className="field-grid three">
             <label className="field">
               <span className="field-label">Возраст</span>
-              <input type="number" min="14" max="100" value={draft.age} onChange={(event) => update('age', Number(event.target.value))} />
+              <NumberField value={draft.age} onChange={(value) => update('age', value)} min={14} max={100} ariaLabel="Возраст" />
             </label>
             <label className="field">
               <span className="field-label">Рост, см</span>
-              <input type="number" min="120" max="230" value={draft.heightCm} onChange={(event) => update('heightCm', Number(event.target.value))} />
+              <NumberField value={draft.heightCm} onChange={(value) => update('heightCm', value)} min={120} max={230} ariaLabel="Рост, см" />
             </label>
             <label className="field">
               <span className="field-label">Вес, кг</span>
-              <input type="number" min="35" max="250" step="0.1" value={draft.weightKg} onChange={(event) => update('weightKg', Number(event.target.value))} />
+              <NumberField value={draft.weightKg} onChange={(value) => update('weightKg', value)} min={35} max={250} step={0.1} ariaLabel="Вес, кг" />
             </label>
           </div>
 
