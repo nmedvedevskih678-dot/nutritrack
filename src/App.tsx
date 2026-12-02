@@ -41,6 +41,15 @@ const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
 
 const MOBILE_NAV = NAV.filter((item) => item.page !== 'profile' && item.page !== 'settings')
 
+const THEME_KEY = 'nutritrack-theme'
+const THEME_REV_KEY = 'nutritrack-theme-rev'
+const THEME_REV = 'citrus-1'
+
+function initialTheme(): Theme {
+  if (localStorage.getItem(THEME_REV_KEY) !== THEME_REV) return 'light'
+  return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
+}
+
 interface AddState {
   meal: Meal
   mode: 'entry' | 'plan'
@@ -64,7 +73,7 @@ function pageFromQuery(): Page {
 export default function App() {
   const [page, setPage] = useState<Page>(pageFromQuery)
   const [date, setDate] = useState(() => dateKey(new Date()))
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('nutritrack-theme') === 'light' ? 'light' : 'dark'))
+  const [theme, setTheme] = useState<Theme>(initialTheme)
   const [ready, setReady] = useState(false)
   const [toast, setToast] = useState('')
   const [addState, setAddState] = useState<AddState | null>(null)
@@ -94,8 +103,12 @@ export default function App() {
     document.documentElement.style.colorScheme = theme
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#0b0f0d' : '#f3f7f4')
+      ?.setAttribute('content', theme === 'dark' ? '#17110C' : '#FFF8EC')
+    document
+      .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+      ?.setAttribute('content', theme === 'dark' ? 'black-translucent' : 'default')
     localStorage.setItem('nutritrack-theme', theme)
+    localStorage.setItem(THEME_REV_KEY, THEME_REV)
     if (ready) void saveTheme(theme)
   }, [theme, ready])
 

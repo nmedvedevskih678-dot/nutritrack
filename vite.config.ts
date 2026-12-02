@@ -29,8 +29,8 @@ export default defineConfig({
         display_override: ['standalone', 'minimal-ui'],
         orientation: 'portrait-primary',
         prefer_related_applications: false,
-        background_color: '#0b0f0d',
-        theme_color: '#0b0f0d',
+        background_color: '#FFF8EC',
+        theme_color: '#FFF8EC',
         categories: ['health', 'food', 'lifestyle'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
