@@ -58,6 +58,7 @@ export default function AddFoodModal({
   const [grams, setGrams] = useState('100')
   const [timeMode, setTimeMode] = useState<'now' | 'custom'>('now')
   const [time, setTime] = useState('')
+  const [timeOpen, setTimeOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [barcode, setBarcode] = useState('')
   const [barcodeBusy, setBarcodeBusy] = useState(false)
@@ -103,6 +104,7 @@ export default function AddFoodModal({
     setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
     setTimeMode('now')
     setTime(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
+    setTimeOpen(false)
     if (initialFood) {
       setSelected(initialFood)
       setGrams(String(initialFood.servingGrams ?? 100))
@@ -279,13 +281,70 @@ export default function AddFoodModal({
               </div>
               {timeMode === 'custom' ? (
                 <div className="meal-time-row">
-                  <input
-                    type="time"
-                    value={time}
-                    onChange={(event) => setTime(event.target.value)}
-                    aria-label="Время приёма пищи"
-                  />
-                  <button type="button" className="text-button" onClick={() => setTime('')}>
+                  <div className="time-field">
+                    <button
+                      type="button"
+                      className="time-trigger"
+                      onClick={() => setTimeOpen((open) => !open)}
+                      aria-haspopup="dialog"
+                      aria-expanded={timeOpen}
+                      aria-label={time ? `Время приёма пищи ${time}` : 'Выбрать время приёма пищи'}
+                    >
+                      <span className={time ? 'time-trigger-value' : 'time-trigger-value is-empty'}>
+                        {time || 'Без времени'}
+                      </span>
+                    </button>
+                    {timeOpen && (
+                      <div className="time-popover" role="dialog" aria-label="Выбор времени">
+                        <div className="time-cols">
+                          <div className="time-col">
+                            <span className="time-col-label">Часы</span>
+                            <div className="time-options">
+                              {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map((hour) => (
+                                <button
+                                  type="button"
+                                  key={hour}
+                                  className={hour === time.slice(0, 2) ? 'selected' : ''}
+                                  onClick={() => setTime(`${hour}:${time.slice(3, 5) || '00'}`)}
+                                >
+                                  {hour}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="time-col">
+                            <span className="time-col-label">Минуты</span>
+                            <div className="time-options">
+                              {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map((minute) => (
+                                <button
+                                  type="button"
+                                  key={minute}
+                                  className={minute === time.slice(3, 5) ? 'selected' : ''}
+                                  onClick={() => {
+                                    setTime(`${time.slice(0, 2) || '12'}:${minute}`)
+                                    setTimeOpen(false)
+                                  }}
+                                >
+                                  {minute}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <button type="button" className="time-popover-done" onClick={() => setTimeOpen(false)}>
+                          Готово
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="time-clear"
+                    onClick={() => {
+                      setTime('')
+                      setTimeOpen(false)
+                    }}
+                  >
                     Без времени
                   </button>
                 </div>
