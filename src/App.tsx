@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarDays,
@@ -10,7 +10,6 @@ import {
   Moon,
   Package,
   Plus,
-  RefreshCw,
   Settings,
   ShieldCheck,
   Sun,
@@ -24,13 +23,11 @@ import CalendarPage from './pages/CalendarPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import ProfileSetup from './components/ProfileSetup'
+import AddFoodModal from './components/AddFoodModal'
 import { db, createId, defaultProfile, ensureSeeded, saveProfile, saveTheme } from './lib/db'
 import { calculateTargets, nutritionForGrams } from './lib/nutrition'
 import { dateKey } from './lib/date'
-import { updateSW } from './lib/pwa'
 import type { Food, Meal, PlanEntry, Profile, Theme } from './lib/types'
-
-const AddFoodModal = lazy(() => import('./components/AddFoodModal'))
 
 type Page = 'today' | 'calendar' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
 
@@ -81,7 +78,6 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const [ready, setReady] = useState(false)
   const [toast, setToast] = useState('')
-  const [updateReady, setUpdateReady] = useState(false)
   const [addState, setAddState] = useState<AddState | null>(null)
   const toastTimer = useRef<number | null>(null)
 
@@ -131,14 +127,9 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    const onUpdate = () => setUpdateReady(true)
     const onOffline = () => showToast('Приложение готово к офлайну')
-    window.addEventListener('nutritrack:pwa-update', onUpdate)
     window.addEventListener('nutritrack:offline-ready', onOffline)
-    return () => {
-      window.removeEventListener('nutritrack:pwa-update', onUpdate)
-      window.removeEventListener('nutritrack:offline-ready', onOffline)
-    }
+    return () => window.removeEventListener('nutritrack:offline-ready', onOffline)
   }, [showToast])
 
   const openDay = useCallback((key: string) => {
@@ -419,19 +410,6 @@ export default function App() {
           </div>
         </header>
 
-        {updateReady && (
-          <div className="pwa-banner" role="status">
-            <div>
-              <strong>Доступно обновление</strong>
-              <span>Обновите приложение, чтобы офлайн-режим работал в новой версии.</span>
-            </div>
-            <button type="button" className="button primary small" onClick={() => void updateSW(true)}>
-              <RefreshCw size={15} />
-              Обновить
-            </button>
-          </div>
-        )}
-
         <main>{pageContent}</main>
 
         <nav className="bottom-nav" aria-label="Мобильная навигация">
@@ -475,16 +453,14 @@ export default function App() {
       </div>
 
       {addState && (
-        <Suspense fallback={null}>
-          <AddFoodModal
-            open
-            meal={addState.meal}
-            initialFood={addState.food}
-            initialTab={addState.tab}
-            onClose={() => setAddState(null)}
-            onAdd={handleModalAdd}
-          />
-        </Suspense>
+        <AddFoodModal
+          open
+          meal={addState.meal}
+          initialFood={addState.food}
+          initialTab={addState.tab}
+          onClose={() => setAddState(null)}
+          onAdd={handleModalAdd}
+        />
       )}
 
       {toast && (

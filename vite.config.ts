@@ -18,7 +18,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       manifest: {
         id: './',
         name: 'NutriTrack — дневник питания',
@@ -67,6 +67,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,ttf,jpg,jpeg,webp}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
