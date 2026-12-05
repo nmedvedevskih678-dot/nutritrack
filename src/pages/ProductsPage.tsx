@@ -29,7 +29,8 @@ export default function ProductsPage({ onPick, onCreate, onScan, onToast }: Prod
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Recipe | 'new' | null>(null)
   const { results, loading, error, online } = useFoodSearch(query)
-  const foodCount = useLiveQuery(() => db.foods.count(), [])
+  const foodCount = useLiveQuery(() => db.foods.filter((food) => food.source !== 'recipe').count(), [])
+  const recipeCount = useLiveQuery(() => db.foods.filter((food) => food.source === 'recipe').count(), [])
   const customCount = useLiveQuery(() => db.foods.filter((food) => food.isCustom).count(), [])
   const customFoods = useLiveQuery(
     () => db.foods.filter((food) => food.isCustom && food.source !== 'recipe').reverse().sortBy('cachedAt'),
@@ -71,7 +72,7 @@ export default function ProductsPage({ onPick, onCreate, onScan, onToast }: Prod
           <h1>{tab === 'catalog' ? 'База продуктов' : 'Рецепты'}</h1>
           <p>
             {tab === 'catalog'
-              ? `${foodCount ?? 0} продуктов на устройстве, ${customCount ?? 0} своих. Полная база Open Food Facts подгружается по запросу и сохраняется для офлайна.`
+              ? `${foodCount ?? 0} продуктов на устройстве, ${customCount ?? 0} своих. Готовые блюда — во вкладке «Рецепты» (${recipeCount ?? 0}). Полная база Open Food Facts подгружается по запросу и сохраняется для офлайна.`
               : 'Соберите блюдо из продуктов — калории и БЖУ посчитаются на 100 г и на порцию.'}
           </p>
         </div>
@@ -110,7 +111,7 @@ export default function ProductsPage({ onPick, onCreate, onScan, onToast }: Prod
           className={tab === 'recipes' ? 'active' : ''}
           onClick={() => setTab('recipes')}
         >
-          <ChefHat size={15} /> Рецепты
+          <ChefHat size={15} /> Рецепты{recipeCount ? ` · ${recipeCount}` : ''}
         </button>
       </div>
 

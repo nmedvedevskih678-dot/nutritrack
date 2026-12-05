@@ -44,6 +44,9 @@ export interface Food {
   gramsPerUnit?: number
   unit?: Unit
   recipeId?: string
+  recipeIngredients?: string
+  recipeYieldGrams?: number
+  recipeServings?: number
   isCustom: boolean
   aliases?: string[]
   cachedAt: string

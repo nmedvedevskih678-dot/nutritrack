@@ -124,7 +124,7 @@ function normalize(value: string): string {
 export async function searchLocalFoods(query: string, limit = 40): Promise<Food[]> {
   const words = normalize(query).split(/\s+/).filter(Boolean)
   if (!words.length) return []
-  const foods = await db.foods.toArray()
+  const foods = (await db.foods.toArray()).filter((food) => food.source !== 'recipe')
   const scored = foods
     .map((food) => {
       const haystack = normalize([food.name, food.brand, ...(food.aliases ?? [])].filter(Boolean).join(' '))

@@ -272,4 +272,4 @@ const CURATED_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs, aliase
 // Базовая курируемая база + базовые напитки + импортированный каталог брендов и блюд.
 export const STARTER_FOODS: Food[] = [...CURATED_FOODS, ...DRINKS, ...IMPORTED_FOODS]
 
-export const STARTER_VERSION = 3
+export const STARTER_VERSION = 4

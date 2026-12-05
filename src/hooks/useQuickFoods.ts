@@ -12,7 +12,7 @@ export function useQuickFoods(limit = 8): Food[] {
       ]
       const unique = [...new Set(ids)].slice(0, limit)
       const foods = await Promise.all(unique.map((id) => db.foods.get(id)))
-      return foods.filter((food): food is Food => Boolean(food))
+      return foods.filter((food): food is Food => food !== undefined && food.source !== 'recipe')
     },
     [limit],
     [],

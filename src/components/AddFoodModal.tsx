@@ -89,6 +89,10 @@ export default function AddFoodModal({
     [],
   )
   const recipes = useLiveQuery(() => db.recipes.orderBy('name').toArray(), []) ?? []
+  const importedRecipes = useLiveQuery(
+    () => db.foods.filter((food) => food.source === 'recipe').sortBy('name'),
+    [],
+  ) ?? []
   const quick = useQuickFoods(8)
   const { results, loading, error, online } = useFoodSearch(query, open && tab === 'search')
 
@@ -533,6 +537,7 @@ export default function AddFoodModal({
 
             {tab === 'recipes' && (
               <div className="food-results recipes-quick">
+                {recipes.length > 0 && <div className="quick-section-label">Мои рецепты</div>}
                 {recipes.map((recipe) => {
                   const nutrition = recipeNutrition(recipe)
                   return (
@@ -551,7 +556,28 @@ export default function AddFoodModal({
                     </button>
                   )
                 })}
-                {!recipes.length && (
+                {importedRecipes.length > 0 && <div className="quick-section-label">Готовые блюда</div>}
+                {importedRecipes.map((food) => {
+                  const serving = food.servingGrams ?? 100
+                  const portion = nutritionForGrams(food, serving)
+                  const unit = unitShort(food.unit)
+                  return (
+                    <button type="button" className="food-result" key={food.id} onClick={() => chooseFood(food)}>
+                      <span className="food-result-main">
+                        <strong>{food.name}</strong>
+                        <small>
+                          {formatNumber(food.kcal100, 0)} ккал / 100 {unit} · порция {formatNumber(portion.kcal, 0)} ккал ·{' '}
+                          {formatNumber(serving, 0)} {unit}
+                        </small>
+                      </span>
+                      <span className="food-result-side">
+                        <span className="source-badge source-recipe">Рецепт</span>
+                        <Plus size={17} />
+                      </span>
+                    </button>
+                  )
+                })}
+                {!recipes.length && !importedRecipes.length && (
                   <div className="empty-inline">
                     <ChefHat size={18} />
                     <p>Рецептов пока нет. Создайте их в разделе «Продукты → Рецепты».</p>

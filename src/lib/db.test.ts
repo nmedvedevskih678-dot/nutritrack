@@ -65,6 +65,15 @@ describe('local database', () => {
     expect((await db.meta.get('theme'))?.value).toBe('light')
   })
 
+  it('keeps imported recipes out of the product search', async () => {
+    const recipes = await db.foods.where('source').equals('recipe').count()
+    expect(recipes).toBeGreaterThan(90)
+    const results = await searchLocalFoods('Борщ')
+    expect(results.some((food) => food.source === 'recipe')).toBe(false)
+    const stored = await db.foods.filter((food) => food.name === 'Борщ').first()
+    expect(stored?.source).toBe('recipe')
+  })
+
   it('deletes only custom foods', async () => {
     await deleteCustomFood(custom.id)
     expect(await db.foods.get(custom.id)).toBeUndefined()
