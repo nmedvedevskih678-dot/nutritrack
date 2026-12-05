@@ -120,6 +120,7 @@ export default function App() {
   const toastTimer = useRef<number | null>(null)
   const followToday = useRef(true)
   const online = useOnlineStatus()
+  const wasOnline = useRef(online)
 
   const profile = useLiveQuery(() => getProfile(), [])
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).toArray(), [date])
@@ -235,6 +236,12 @@ export default function App() {
     window.addEventListener('nutritrack:offline-ready', onOffline)
     return () => window.removeEventListener('nutritrack:offline-ready', onOffline)
   }, [showToast])
+
+  useEffect(() => {
+    if (wasOnline.current === online) return
+    showToast(online ? 'Сеть восстановлена' : 'Нет сети — приложение работает из кэша')
+    wasOnline.current = online
+  }, [online, showToast])
 
   const changeDate = useCallback((key: string) => {
     followToday.current = key === dateKey()

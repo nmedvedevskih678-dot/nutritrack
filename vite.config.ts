@@ -78,6 +78,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2,ttf,jpg,jpeg,webp}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: ({ request, url }) =>
@@ -94,7 +95,7 @@ export default defineConfig({
             handler: 'NetworkFirst',
             options: {
               cacheName: 'open-food-facts',
-              networkTimeoutSeconds: 8,
+              networkTimeoutSeconds: 6,
               cacheableResponse: { statuses: [0, 200] },
               expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 7 },
             },

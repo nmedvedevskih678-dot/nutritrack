@@ -6064,6 +6064,72 @@ textarea:focus {
   font-weight: 800;
 }
 
+.offline-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.offline-status > svg {
+  flex: none;
+}
+
+.offline-status > div {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.offline-status strong {
+  font-size: 12.5px;
+}
+
+.offline-status span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.offline-status.is-ready {
+  border-color: color-mix(in srgb, var(--good) 35%, var(--border));
+  background: var(--good-soft);
+}
+
+.offline-status.is-ready > svg {
+  color: var(--good);
+}
+
+.offline-status.is-pending {
+  border-color: color-mix(in srgb, var(--warning) 35%, var(--border));
+  background: var(--warning-soft);
+}
+
+.offline-status.is-pending > svg {
+  color: var(--warning);
+}
+
+.offline-status .button {
+  flex: none;
+}
+
+@media (max-width: 520px) {
+  .offline-status {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .offline-status .button {
+    width: 100%;
+  }
+}
+
 .toast-action {
   margin-left: 8px;
   padding: 4px 9px;

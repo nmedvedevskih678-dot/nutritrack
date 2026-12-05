@@ -105,7 +105,7 @@ export function normalizeOffProduct(product: OffProduct): Food | null {
 
 async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 12_000)
+  const timer = window.setTimeout(() => controller.abort(), 6000)
   const onAbort = () => controller.abort()
   signal?.addEventListener('abort', onAbort)
   try {

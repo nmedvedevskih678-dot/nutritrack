@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import {
+  AlertCircle,
+  CheckCircle2,
   Database,
   Download,
   HardDrive,
@@ -27,6 +29,7 @@ import {
 import { parseBackup } from '../lib/backup'
 import { saveBackupFile } from '../lib/backupFile'
 import { formatBytes, getStorageInfo, requestPersistentStorage, type StorageInfo } from '../lib/storage'
+import { checkOfflineReady, prepareOffline, type OfflineStatus } from '../lib/offline'
 import { updateSW } from '../lib/pwa'
 import { formatShortDate } from '../lib/date'
 import type { BackupData, BackupMode, Theme } from '../lib/types'
@@ -45,6 +48,8 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
   const [storage, setStorage] = useState<StorageInfo | null>(null)
   const [pending, setPending] = useState<BackupData | null>(null)
   const [importName, setImportName] = useState('')
+  const [offlineStatus, setOfflineStatus] = useState<OfflineStatus | null>(null)
+  const [offlineBusy, setOfflineBusy] = useState(false)
 
   const refresh = async () => {
     const [nextStatus, nextSnapshots, nextStorage] = await Promise.all([
@@ -59,7 +64,25 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
 
   useEffect(() => {
     void refresh()
+    void checkOfflineReady().then(setOfflineStatus)
   }, [])
+
+  const checkOffline = async () => {
+    setOfflineBusy(true)
+    try {
+      const next = await prepareOffline()
+      setOfflineStatus(next)
+      onToast(
+        next.ready
+          ? 'Офлайн-режим готов — можно открывать без сети'
+          : navigator.onLine
+            ? 'Кэш ещё готовится. Подождите несколько секунд и проверьте снова.'
+            : 'Нет сети. Подключитесь к интернету один раз, чтобы подготовить офлайн-режим.',
+      )
+    } finally {
+      setOfflineBusy(false)
+    }
+  }
 
   const saveBackup = async () => {
     setBusy(true)
@@ -331,6 +354,36 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
             Офлайн-режим включается после первого онлайн-запуска. Если приложение не открывается без сети,
             обновите его онлайн один раз — затем оно снова будет работать офлайн.
           </p>
+
+          <div className={`offline-status ${offlineStatus?.ready ? 'is-ready' : 'is-pending'}`}>
+            {offlineStatus?.ready ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+            <div>
+              <strong>
+                {offlineStatus?.ready
+                  ? 'Офлайн-оболочка готова'
+                  : offlineStatus
+                    ? 'Офлайн-оболочка ещё не готова'
+                    : 'Проверяем офлайн-оболочку…'}
+              </strong>
+              <span>
+                {offlineStatus?.ready
+                  ? `Закэшировано ${offlineStatus.cached} из ${offlineStatus.total} ключевых файлов${offlineStatus.persisted ? ' · хранилище защищено' : ''}.`
+                  : offlineStatus
+                    ? 'Откройте приложение онлайн и нажмите «Подготовить офлайн».'
+                    : 'Это займёт пару секунд.'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="button secondary small"
+              onClick={() => void checkOffline()}
+              disabled={offlineBusy}
+            >
+              <RefreshCw size={14} />
+              {offlineBusy ? 'Проверяем…' : offlineStatus?.ready ? 'Проверить' : 'Подготовить офлайн'}
+            </button>
+          </div>
+
           <div className="button-row">
             <button type="button" className="button secondary" onClick={() => void checkUpdate()} disabled={busy}>
               <RefreshCw size={16} /> Проверить обновление

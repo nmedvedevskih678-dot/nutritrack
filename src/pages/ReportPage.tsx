@@ -119,7 +119,13 @@ export default function ReportPage({ date, onChangeDate, onOpenCalendar, profile
         totals,
       })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось сформировать PDF')
+      setError(
+        !navigator.onLine
+          ? 'Нет сети, а PDF-модуль ещё не сохранён в кэше. Откройте приложение онлайн один раз — после этого PDF будет работать офлайн.'
+          : err instanceof Error
+            ? err.message
+            : 'Не удалось сформировать PDF',
+      )
       return null
     } finally {
       setBusy(false)
