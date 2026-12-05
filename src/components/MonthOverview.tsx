@@ -2,16 +2,15 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { db } from '../lib/db'
-import { dateKey, isToday, parseDateKey } from '../lib/date'
+import { dateKey, isToday, parseDateKey, weekdayLabels } from '../lib/date'
 import { formatNumber } from '../lib/format'
 
 interface MonthOverviewProps {
   date: string
   target: number
+  firstDayOfWeek?: 0 | 1
   onSelectDate: (date: string) => void
 }
-
-const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 function monthStartOf(key: string): Date {
   const d = parseDateKey(key)
@@ -23,7 +22,8 @@ function monthTitle(month: Date): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-export default function MonthOverview({ date, target, onSelectDate }: MonthOverviewProps) {
+export default function MonthOverview({ date, target, firstDayOfWeek = 1, onSelectDate }: MonthOverviewProps) {
+  const WEEKDAYS = weekdayLabels(firstDayOfWeek)
   const [month, setMonth] = useState<Date>(() => monthStartOf(date))
 
   useEffect(() => {
@@ -57,7 +57,7 @@ export default function MonthOverview({ date, target, onSelectDate }: MonthOverv
   const overLimit = target * 1.05
   const overDays = kcalValues.filter((value) => value > overLimit).length
 
-  const offset = (new Date(year, monthIndex, 1).getDay() + 6) % 7
+  const offset = (new Date(year, monthIndex, 1).getDay() - firstDayOfWeek + 7) % 7
   const cells: Array<number | null> = [
     ...Array.from({ length: offset }, () => null),
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),

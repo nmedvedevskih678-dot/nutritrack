@@ -7,7 +7,9 @@ import type { Entry, Meal, Profile, Targets } from '../lib/types'
 import { MEAL_ORDER, remainingCalories, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
 import MonthOverview from '../components/MonthOverview'
+import WaterCard from '../components/WaterCard'
 import { useCountUp } from '../lib/useCountUp'
+import type { WaterEntry } from '../lib/types'
 
 interface TodayPageProps {
   date: string
@@ -15,12 +17,16 @@ interface TodayPageProps {
   onOpenCalendar: () => void
   onOpenDay: (date: string) => void
   entries: Entry[]
+  water: WaterEntry[]
+  waterGoalMl: number
   profile: Profile
   targets: Targets
   onAdd: (meal: Meal) => void
   onUpdateGrams: (id: string, grams: number) => void
   onDelete: (id: string) => void
   onOpenProducts: () => void
+  onAddWater: (ml: number) => void
+  onDeleteLastWater: () => void
 }
 
 function greeting(): string {
@@ -37,12 +43,16 @@ export default function TodayPage({
   onOpenCalendar,
   onOpenDay,
   entries,
+  water,
+  waterGoalMl,
   profile,
   targets,
   onAdd,
   onUpdateGrams,
   onDelete,
   onOpenProducts,
+  onAddWater,
+  onDeleteLastWater,
 }: TodayPageProps) {
   const totals = totalsFor(entries)
   const remaining = remainingCalories(targets, totals)
@@ -93,6 +103,13 @@ export default function TodayPage({
         </div>
       </section>
 
+      <WaterCard
+        entries={water}
+        goalMl={waterGoalMl}
+        onAdd={onAddWater}
+        onUndo={onDeleteLastWater}
+      />
+
       <div className="section-head">
         <div>
           <span className="eyebrow">
@@ -121,7 +138,12 @@ export default function TodayPage({
         ))}
       </div>
 
-      <MonthOverview date={date} target={targets.calories} onSelectDate={onOpenDay} />
+      <MonthOverview
+        date={date}
+        target={targets.calories}
+        firstDayOfWeek={profile.firstDayOfWeek}
+        onSelectDate={onOpenDay}
+      />
 
       <p className="page-note">
         Норма рассчитана для {profile.sex === 'male' ? 'мужчины' : 'женщины'} {profile.age} лет, {profile.heightCm} см,{' '}

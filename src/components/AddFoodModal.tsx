@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Check, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, ChefHat, Minus, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
 import Modal from './Modal'
 import BarcodeScanner from './BarcodeScanner'
 import { useFoodSearch } from '../hooks/useFoodSearch'
@@ -10,9 +10,11 @@ import { lookupBarcode } from '../lib/foodApi'
 import { STARTER_FOODS } from '../data/starterFoods'
 import { MEAL_LABELS, nutritionForGrams } from '../lib/nutrition'
 import { formatNumber, parseDecimal } from '../lib/format'
+import { recipeNutrition, recipeToFood } from '../lib/recipes'
+import { useQuickFoods } from '../hooks/useQuickFoods'
 import type { Food, Meal } from '../lib/types'
 
-type Tab = 'search' | 'barcode' | 'custom'
+type Tab = 'search' | 'barcode' | 'custom' | 'recipes'
 
 interface AddFoodModalProps {
   open: boolean
@@ -23,10 +25,11 @@ interface AddFoodModalProps {
   onAdd: (food: Food, grams: number, time?: string) => Promise<void>
 }
 
-const SOURCE_LABEL = {
+const SOURCE_LABEL: Record<Food['source'], string> = {
   starter: 'База',
   off: 'Open Food Facts',
   custom: 'Мой продукт',
+  recipe: 'Рецепт',
 }
 
 const MEAL_DEFAULT_TIME: Record<Meal, string> = {
@@ -79,7 +82,12 @@ export default function AddFoodModal({
     serving: '',
   })
 
-  const customFoods = useLiveQuery(() => db.foods.filter((food) => food.isCustom).toArray(), [])
+  const customFoods = useLiveQuery(
+    () => db.foods.filter((food) => food.isCustom && food.source !== 'recipe').toArray(),
+    [],
+  )
+  const recipes = useLiveQuery(() => db.recipes.orderBy('name').toArray(), []) ?? []
+  const quick = useQuickFoods(8)
   const { results, loading, error, online } = useFoodSearch(query, open && tab === 'search')
 
   const quickFoods = useMemo(() => {
@@ -88,12 +96,12 @@ export default function AddFoodModal({
       ['starter-001', 'starter-005', 'starter-014', 'starter-021', 'starter-031', 'starter-040'].includes(food.id),
     )
     const seen = new Set<string>()
-    return [...customList, ...basics].filter((food) => {
+    return [...quick, ...customList, ...basics].filter((food) => {
       if (seen.has(food.id)) return false
       seen.add(food.id)
       return true
     })
-  }, [customFoods])
+  }, [customFoods, quick])
 
   useEffect(() => {
     if (!open) return
@@ -110,7 +118,7 @@ export default function AddFoodModal({
     setTimeOpen(false)
     if (initialFood) {
       setSelected(initialFood)
-      setGrams(String(initialFood.servingGrams ?? 100))
+      setGrams(gramsForFood(initialFood))
     } else {
       setSelected(null)
       setGrams('100')
@@ -121,9 +129,11 @@ export default function AddFoodModal({
   const preview = selected && gramsNumber > 0 ? nutritionForGrams(selected, gramsNumber) : null
   const visibleFoods = query.trim() ? results : quickFoods
 
+  const gramsForFood = (food: Food) => String(food.servingGrams ? Math.round(food.servingGrams * 10) / 10 : 100)
+
   const chooseFood = (food: Food) => {
     setSelected(food)
-    setGrams(String(food.servingGrams ?? 100))
+    setGrams(gramsForFood(food))
   }
 
   const addSelected = async () => {
@@ -155,11 +165,13 @@ export default function AddFoodModal({
         food = await lookupBarcode(code)
       }
       if (!food) {
-        setBarcodeError('Продукт не найден в Open Food Facts. Можно создать свой продукт.')
+        setCustom((current) => ({ ...current, barcode: code }))
+        setCustomError('Продукта нет в Open Food Facts — добавьте его вручную, штрихкод уже подставлен.')
+        setTab('custom')
         return
       }
       setSelected(food)
-      setGrams(String(food.servingGrams ?? 100))
+      setGrams(gramsForFood(food))
       setTab('search')
       setQuery(food.name)
     } catch (err) {
@@ -203,7 +215,7 @@ export default function AddFoodModal({
     setCustomError('')
     await addCustomFood(food)
     setSelected(food)
-    setGrams(String(food.servingGrams ?? 100))
+    setGrams(gramsForFood(food))
     setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
     setTab('search')
     setQuery(food.name)
@@ -239,12 +251,31 @@ export default function AddFoodModal({
                     type="number"
                     min="1"
                     max="5000"
-                    step="1"
+                    step="0.1"
                     value={grams}
                     autoFocus
                     onChange={(event) => setGrams(event.target.value)}
                   />
                 </label>
+                <div className="portion-presets">
+                  <button type="button" onClick={() => setGrams('100')}>100 г</button>
+                  {selected.servingGrams && (
+                    <button type="button" onClick={() => setGrams(String(selected.servingGrams))}>
+                      {selected.servingLabel ? selected.servingLabel.replace(/^1 порция · /, 'порция · ') : `порция ${formatNumber(selected.servingGrams ?? 0, 1)} г`}
+                    </button>
+                  )}
+                  {selected.servingGrams && (
+                    <button type="button" onClick={() => setGrams(String(Math.max(1, Math.round((selected.servingGrams ?? 100) / 2))))}>
+                      ½ порции
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setGrams(String(Math.max(1, Math.round(gramsNumber - 10))))} aria-label="Уменьшить на 10 грамм">
+                    <Minus size={13} />
+                  </button>
+                  <button type="button" onClick={() => setGrams(String(Math.round(gramsNumber + 10)))} aria-label="Увеличить на 10 грамм">
+                    <Plus size={13} />
+                  </button>
+                </div>
                 <div className="selected-nutrition">
                   <strong>{preview ? formatNumber(preview.kcal, 0) : '—'} ккал</strong>
                   <span>
@@ -403,6 +434,10 @@ export default function AddFoodModal({
                 <Plus size={16} />
                 Свой продукт
               </button>
+              <button type="button" className={tab === 'recipes' ? 'active' : ''} onClick={() => setTab('recipes')}>
+                <ChefHat size={16} />
+                Рецепты
+              </button>
             </div>
 
             {tab === 'search' && (
@@ -488,6 +523,35 @@ export default function AddFoodModal({
                 <p className="muted-note">
                   Если продукта нет в Open Food Facts, создайте его вручную — калорийность сохранится в вашей базе.
                 </p>
+              </div>
+            )}
+
+            {tab === 'recipes' && (
+              <div className="food-results recipes-quick">
+                {recipes.map((recipe) => {
+                  const nutrition = recipeNutrition(recipe)
+                  return (
+                    <button type="button" className="food-result" key={recipe.id} onClick={() => chooseFood(recipeToFood(recipe))}>
+                      <span className="food-result-main">
+                        <strong>{recipe.name}</strong>
+                        <small>
+                          {formatNumber(nutrition.per100.kcal, 0)} ккал / 100 г · порция {formatNumber(nutrition.perServing.kcal, 0)} ккал ·{' '}
+                          {formatNumber(nutrition.effectiveWeightG / nutrition.servings, 0)} г
+                        </small>
+                      </span>
+                      <span className="food-result-side">
+                        <span className="source-badge source-recipe">Рецепт</span>
+                        <Plus size={17} />
+                      </span>
+                    </button>
+                  )
+                })}
+                {!recipes.length && (
+                  <div className="empty-inline">
+                    <ChefHat size={18} />
+                    <p>Рецептов пока нет. Создайте их в разделе «Продукты → Рецепты».</p>
+                  </div>
+                )}
               </div>
             )}
 

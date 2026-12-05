@@ -18,17 +18,21 @@ export function addDays(key: string, days: number): string {
   return dateKey(date)
 }
 
-export function startOfWeek(key: string): string {
+export function startOfWeek(key: string, firstDayOfWeek: 0 | 1 = 1): string {
   const date = parseDateKey(key)
-  const day = date.getDay()
-  const diff = day === 0 ? -6 : 1 - day
-  date.setDate(date.getDate() + diff)
+  const diff = (date.getDay() - firstDayOfWeek + 7) % 7
+  date.setDate(date.getDate() - diff)
   return dateKey(date)
 }
 
-export function weekDays(key: string): string[] {
-  const start = startOfWeek(key)
+export function weekDays(key: string, firstDayOfWeek: 0 | 1 = 1): string[] {
+  const start = startOfWeek(key, firstDayOfWeek)
   return Array.from({ length: 7 }, (_, index) => addDays(start, index))
+}
+
+export function weekdayLabels(firstDayOfWeek: 0 | 1 = 1): string[] {
+  const mondayFirst = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+  return firstDayOfWeek === 0 ? [mondayFirst[6], ...mondayFirst.slice(0, 6)] : mondayFirst
 }
 
 export function formatLongDate(key: string): string {

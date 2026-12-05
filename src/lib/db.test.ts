@@ -54,7 +54,7 @@ describe('local database', () => {
   it('exports and restores a backup', async () => {
     await saveTheme('light')
     const backup = await exportBackup()
-    expect(backup.version).toBe(1)
+    expect(backup.version).toBe(2)
     expect(backup.theme).toBe('light')
     expect(backup.foods.some((food) => food.id === custom.id)).toBe(true)
 

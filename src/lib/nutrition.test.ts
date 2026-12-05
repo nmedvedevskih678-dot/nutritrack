@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  calculateBmi,
   calculateBmr,
+  calculateGoalProjection,
   calculateTargets,
   calculateTdee,
+  calculateWaterGoal,
   nutritionForGrams,
   profileComplete,
   remainingCalories,
@@ -21,6 +24,12 @@ const male: Profile = {
   manualCalories: null,
   proteinPerKg: 1.8,
   fatPercent: 0.27,
+  targetWeightKg: null,
+  goalRateKgPerWeek: 0.5,
+  goalDate: null,
+  waterGoalMl: 2000,
+  waterGoalMode: 'fixed',
+  firstDayOfWeek: 1,
   createdAt: '',
   updatedAt: '',
 }
@@ -83,5 +92,27 @@ describe('nutrition calculations', () => {
     expect(profileComplete(male)).toBe(true)
     expect(profileComplete(undefined)).toBe(false)
     expect(profileComplete({ ...male, weightKg: 0 })).toBe(false)
+  })
+
+  it('calculates fixed and weight-based water goals', () => {
+    expect(calculateWaterGoal({ waterGoalMode: 'fixed', waterGoalMl: 2000, weightKg: 75 })).toBe(2000)
+    expect(calculateWaterGoal({ waterGoalMode: 'weight', waterGoalMl: 2000, weightKg: 75 })).toBe(2250)
+    expect(calculateWaterGoal({ waterGoalMode: 'weight', waterGoalMl: 2000, weightKg: 200 })).toBe(4000)
+  })
+
+  it('calculates BMI and goal projection', () => {
+    expect(calculateBmi({ heightCm: 175, weightKg: 75 })).toBe(24.5)
+    expect(calculateBmi({ heightCm: 0, weightKg: 75 })).toBe(0)
+    const projection = calculateGoalProjection({ ...male, targetWeightKg: 70, goalRateKgPerWeek: 0.5, goalDate: null })
+    expect(projection?.direction).toBe('lose')
+    expect(projection?.deltaKg).toBe(-5)
+    expect(projection?.weeks).toBe(10)
+    expect(projection?.aggressive).toBe(false)
+    expect(calculateGoalProjection({ ...male, targetWeightKg: null })).toBeNull()
+  })
+
+  it('warns about an aggressive goal rate', () => {
+    const projection = calculateGoalProjection({ ...male, targetWeightKg: 70, goalRateKgPerWeek: 1.2 })
+    expect(projection?.aggressive).toBe(true)
   })
 })

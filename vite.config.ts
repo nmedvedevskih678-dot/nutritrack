@@ -47,6 +47,12 @@ export default defineConfig({
         ],
         shortcuts: [
           {
+            name: 'Добавить еду',
+            short_name: 'Добавить',
+            url: './?action=add',
+            icons: [{ src: 'icons/icon-192.png', sizes: '192x192' }],
+          },
+          {
             name: 'Сегодня',
             short_name: 'Сегодня',
             url: './?page=today',

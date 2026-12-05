@@ -1,14 +1,20 @@
-import { CalendarRange } from 'lucide-react'
+import { useState } from 'react'
+import { Activity, CalendarRange } from 'lucide-react'
 import MonthOverview from '../components/MonthOverview'
-import { dateKey } from '../lib/date'
+import InsightsPanel from '../components/InsightsPanel'
+import type { Profile, Targets } from '../lib/types'
 
 interface CalendarPageProps {
   date: string
   target: number
+  profile: Profile
+  targets: Targets
   onOpenDay: (date: string) => void
 }
 
-export default function CalendarPage({ date, target, onOpenDay }: CalendarPageProps) {
+export default function CalendarPage({ date, target, profile, targets, onOpenDay }: CalendarPageProps) {
+  const [tab, setTab] = useState<'calendar' | 'insights'>('calendar')
+
   return (
     <div className="page calendar-page">
       <header className="calendar-hero">
@@ -17,20 +23,50 @@ export default function CalendarPage({ date, target, onOpenDay }: CalendarPagePr
             <CalendarRange size={14} />
             Календарь
           </span>
-          <h1>Отчёт по дням</h1>
-          <p>Классический календарь: нажмите на день, чтобы открыть отчёт за этот день.</p>
+          <h1>{tab === 'calendar' ? 'Отчёт по дням' : 'Инсайты'}</h1>
+          <p>
+            {tab === 'calendar'
+              ? 'Нажмите на день, чтобы открыть дневник за этот день.'
+              : 'Средние значения, попадание в норму, вода и динамика веса.'}
+          </p>
         </div>
-        <button type="button" className="button secondary" onClick={() => onOpenDay(dateKey(new Date()))}>
-          <CalendarRange size={16} />
-          Открыть сегодня
-        </button>
+        <div className="page-tabs" role="tablist" aria-label="Календарь и инсайты">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'calendar'}
+            className={tab === 'calendar' ? 'active' : ''}
+            onClick={() => setTab('calendar')}
+          >
+            <CalendarRange size={15} /> Календарь
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'insights'}
+            className={tab === 'insights' ? 'active' : ''}
+            onClick={() => setTab('insights')}
+          >
+            <Activity size={15} /> Инсайты
+          </button>
+        </div>
       </header>
 
-      <MonthOverview date={date} target={target} onSelectDate={onOpenDay} />
-
-      <p className="page-note">
-        Дни без записей отмечены «—». Нажмите на любой день, чтобы открыть дневник и PDF-отчёт за этот день.
-      </p>
+      {tab === 'calendar' ? (
+        <>
+          <MonthOverview
+            date={date}
+            target={target}
+            firstDayOfWeek={profile.firstDayOfWeek}
+            onSelectDate={onOpenDay}
+          />
+          <p className="page-note">
+            Дни без записей отмечены «—». Нажмите на любой день, чтобы открыть дневник и добавить еду.
+          </p>
+        </>
+      ) : (
+        <InsightsPanel date={date} targets={targets} />
+      )}
     </div>
   )
 }

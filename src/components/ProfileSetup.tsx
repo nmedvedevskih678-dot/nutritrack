@@ -132,7 +132,7 @@ export default function ProfileSetup({ initial, onSave }: ProfileSetupProps) {
                   min="0.8"
                   max="3"
                   step="0.1"
-                  value={profile.proteinPerKg}
+                  value={Number(profile.proteinPerKg.toFixed(2))}
                   onChange={(event) => update('proteinPerKg', Number(event.target.value))}
                 />
               </label>

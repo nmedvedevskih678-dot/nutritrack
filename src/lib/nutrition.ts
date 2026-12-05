@@ -1,5 +1,6 @@
 import type { ActivityLevel, Entry, Food, GoalType, Meal, Profile, Targets, Totals } from './types'
 import { round } from './format'
+import { addDays, dateKey } from './date'
 
 export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
   sedentary: 'Минимальная активность',
@@ -107,4 +108,54 @@ export function profileComplete(profile: Profile | undefined): profile is Profil
     profile.heightCm > 0 &&
     profile.weightKg > 0,
   )
+}
+
+export function calculateWaterGoal(
+  profile: Pick<Profile, 'waterGoalMode' | 'waterGoalMl' | 'weightKg'>,
+): number {
+  if (profile.waterGoalMode === 'weight') {
+    return Math.min(4000, Math.max(1000, Math.round((profile.weightKg * 30) / 50) * 50))
+  }
+  return Math.min(5000, Math.max(0, Math.round(profile.waterGoalMl || 2000)))
+}
+
+export function calculateBmi(profile: Pick<Profile, 'heightCm' | 'weightKg'>): number {
+  const heightM = profile.heightCm / 100
+  if (heightM <= 0) return 0
+  return round(profile.weightKg / (heightM * heightM), 1)
+}
+
+export interface GoalProjection {
+  direction: 'lose' | 'gain' | 'maintain'
+  deltaKg: number
+  weeklyRate: number
+  weeks: number
+  targetDate: string
+  aggressive: boolean
+}
+
+export function calculateGoalProjection(profile: Profile): GoalProjection | null {
+  if (profile.targetWeightKg === null || !Number.isFinite(profile.targetWeightKg)) return null
+  const deltaKg = round(profile.targetWeightKg - profile.weightKg, 1)
+  if (Math.abs(deltaKg) < 0.1) {
+    return {
+      direction: 'maintain',
+      deltaKg: 0,
+      weeklyRate: 0,
+      weeks: 0,
+      targetDate: profile.goalDate || dateKey(),
+      aggressive: false,
+    }
+  }
+  const weeklyRate = Math.max(0.05, Math.abs(profile.goalRateKgPerWeek ?? 0.5))
+  const weeks = Math.ceil(Math.abs(deltaKg) / weeklyRate)
+  const targetDate = profile.goalDate || addDays(dateKey(), weeks * 7)
+  return {
+    direction: deltaKg < 0 ? 'lose' : 'gain',
+    deltaKg,
+    weeklyRate,
+    weeks,
+    targetDate,
+    aggressive: weeklyRate > profile.weightKg * 0.01,
+  }
 }

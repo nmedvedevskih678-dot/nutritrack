@@ -103,39 +103,46 @@ export function normalizeOffProduct(product: OffProduct): Food | null {
   }
 }
 
-async function requestJson<T>(url: string): Promise<T> {
+async function requestJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), 10_000)
+  const timer = window.setTimeout(() => controller.abort(), 12_000)
+  const onAbort = () => controller.abort()
+  signal?.addEventListener('abort', onAbort)
   try {
     const response = await fetch(url, {
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     })
+    if (response.status === 429) {
+      throw new Error('Open Food Facts временно ограничил запросы. Попробуйте через минуту.')
+    }
     if (!response.ok) {
       throw new Error(`Open Food Facts ответил ${response.status}`)
     }
     return (await response.json()) as T
   } finally {
     window.clearTimeout(timer)
+    signal?.removeEventListener('abort', onAbort)
   }
 }
 
-export async function searchOpenFoodFacts(query: string): Promise<Food[]> {
+export async function searchOpenFoodFacts(query: string, signal?: AbortSignal): Promise<Food[]> {
   const trimmed = query.trim()
   if (trimmed.length < 2) return []
 
   let products: OffProduct[] = []
   try {
     const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(trimmed)}&page_size=24`
-    const data = await requestJson<OffSearchHitsResponse>(url)
+    const data = await requestJson<OffSearchHitsResponse>(url, signal)
     products = data.hits ?? []
-  } catch {
+  } catch (error) {
+    if (signal?.aborted) throw error
     products = []
   }
 
   if (!products.length) {
     const url = `${OFF_BASE}/cgi/search.pl?search_terms=${encodeURIComponent(trimmed)}&search_simple=1&action=process&json=1&page_size=24&fields=${encodeURIComponent(FIELDS)}&lc=ru`
-    const data = await requestJson<OffSearchResponse>(url)
+    const data = await requestJson<OffSearchResponse>(url, signal)
     products = data.products ?? []
   }
 
@@ -153,11 +160,11 @@ export async function searchOpenFoodFacts(query: string): Promise<Food[]> {
   return foods
 }
 
-export async function lookupBarcode(barcode: string): Promise<Food | null> {
+export async function lookupBarcode(barcode: string, signal?: AbortSignal): Promise<Food | null> {
   const code = barcode.replace(/\D/g, '')
   if (code.length < 6) return null
   const url = `${OFF_BASE}/api/v2/product/${code}.json?fields=${encodeURIComponent(FIELDS)}`
-  const data = await requestJson<OffProductResponse>(url)
+  const data = await requestJson<OffProductResponse>(url, signal)
   if (!data.product) return null
   const food = normalizeOffProduct({ ...data.product, code: data.product.code || code })
   if (food) await cacheFoods([food])

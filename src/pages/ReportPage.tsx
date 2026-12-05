@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Download, FileText, Printer, Share2 } from 'lucide-react'
+import { Download, FileSpreadsheet, FileText, Printer, Share2 } from 'lucide-react'
 import DateNav from '../components/DateNav'
 import { db } from '../lib/db'
 import type { Profile, Targets } from '../lib/types'
 import { MEAL_LABELS, MEAL_ORDER, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
 import { downloadBlob } from '../lib/download'
+import { csvFileName, entriesToCsv } from '../lib/csv'
+import { saveCsvFile } from '../lib/backupFile'
 import { addDays, dateKey, formatLongDate, formatShortDate, parseDateKey, startOfWeek } from '../lib/date'
 
 type Period = 'day' | 'week' | 'month' | 'custom'
@@ -150,6 +152,11 @@ export default function ReportPage({ date, onChangeDate, onOpenCalendar, profile
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
+  const exportCsv = async () => {
+    const result = await saveCsvFile(entriesToCsv(entries), csvFileName(range.start, range.end))
+    onToast(result === 'shared' ? 'CSV отправлен через «Поделиться»' : 'CSV скачан')
+  }
+
   return (
     <div className="page report-page">
       <DateNav date={date} onChange={onChangeDate} onOpenCalendar={onOpenCalendar} />
@@ -217,6 +224,10 @@ export default function ReportPage({ date, onChangeDate, onOpenCalendar, profile
           <button type="button" className="button secondary" onClick={() => void print()} disabled={busy}>
             <Printer size={16} />
             Печать
+          </button>
+          <button type="button" className="button secondary" onClick={() => void exportCsv()} disabled={busy}>
+            <FileSpreadsheet size={16} />
+            CSV
           </button>
         </div>
       </section>

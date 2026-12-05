@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarDays,
@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Sun,
   UserRound,
+  WifiOff,
 } from 'lucide-react'
 import TodayPage from './pages/TodayPage'
 import PlannerPage from './pages/PlannerPage'
@@ -24,9 +25,31 @@ import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import ProfileSetup from './components/ProfileSetup'
 import AddFoodModal from './components/AddFoodModal'
-import { db, createId, defaultProfile, ensureSeeded, saveProfile, saveTheme } from './lib/db'
-import { calculateTargets, nutritionForGrams } from './lib/nutrition'
-import { dateKey } from './lib/date'
+import BackupBanner from './components/BackupBanner'
+import ShoppingList from './components/ShoppingList'
+import {
+  addWater as addWaterEntry,
+  backupStatus,
+  createBackupSnapshot,
+  createId,
+  db,
+  defaultProfile,
+  deleteWater,
+  ensureSeeded,
+  exportBackup,
+  getProfile,
+  markBackupDone,
+  saveProfile,
+  saveTemplate as saveTemplateDb,
+  saveTheme,
+  touchFoodPref,
+} from './lib/db'
+import { saveBackupFile } from './lib/backupFile'
+import { plansToTemplateItems } from './lib/planner'
+import { requestPersistentStorage } from './lib/storage'
+import { useOnlineStatus } from './hooks/useOnlineStatus'
+import { calculateTargets, calculateWaterGoal, nutritionForGrams } from './lib/nutrition'
+import { addDays, dateKey, weekDays } from './lib/date'
 import type { Food, Meal, PlanEntry, Profile, Theme } from './lib/types'
 
 type Page = 'today' | 'calendar' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
@@ -46,6 +69,7 @@ const MOBILE_NAV = NAV.filter((item) => !['calendar', 'profile', 'settings'].inc
 const THEME_KEY = 'nutritrack-theme'
 const THEME_REV_KEY = 'nutritrack-theme-rev'
 const THEME_REV = 'citrus-1'
+const BACKUP_SNOOZE_KEY = 'nutritrack-backup-snooze'
 
 function initialTheme(): Theme {
   if (localStorage.getItem(THEME_REV_KEY) !== THEME_REV) return 'light'
@@ -56,7 +80,17 @@ interface AddState {
   meal: Meal
   mode: 'entry' | 'plan'
   food?: Food
-  tab?: 'search' | 'barcode' | 'custom'
+  tab?: 'search' | 'barcode' | 'custom' | 'recipes'
+}
+
+interface ToastAction {
+  label: string
+  onClick: () => void
+}
+
+interface ToastState {
+  message: string
+  action?: ToastAction
 }
 
 function mealForNow(): Meal {
@@ -77,15 +111,37 @@ export default function App() {
   const [date, setDate] = useState(() => dateKey(new Date()))
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const [ready, setReady] = useState(false)
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<ToastState | null>(null)
   const [addState, setAddState] = useState<AddState | null>(null)
+  const [backupNeeded, setBackupNeeded] = useState(false)
+  const [backupBusy, setBackupBusy] = useState(false)
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(null)
+  const [shoppingOpen, setShoppingOpen] = useState(false)
   const toastTimer = useRef<number | null>(null)
+  const followToday = useRef(true)
+  const online = useOnlineStatus()
 
-  const profile = useLiveQuery(() => db.profile.get('me'), [])
+  const profile = useLiveQuery(() => getProfile(), [])
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).toArray(), [date])
   const plans = useLiveQuery(() => db.plans.where('date').equals(date).toArray(), [date])
+  const water = useLiveQuery(() => db.water.where('date').equals(date).toArray(), [date])
   const weights = useLiveQuery(() => db.weights.orderBy('date').toArray(), [])
+  const templates = useLiveQuery(() => db.templates.orderBy('updatedAt').reverse().toArray(), []) ?? []
+  const recipes = useLiveQuery(() => db.recipes.toArray(), []) ?? []
+
+  const weekDates = useMemo(
+    () => weekDays(date, profile?.firstDayOfWeek ?? 1),
+    [date, profile?.firstDayOfWeek],
+  )
+  const weekStart = weekDates[0]
+  const weekEnd = weekDates[6]
+  const weekPlans = useLiveQuery(
+    () => db.plans.where('date').between(weekStart, weekEnd, true, true).toArray(),
+    [weekStart, weekEnd],
+  ) ?? []
+
   const targets = profile ? calculateTargets(profile) : null
+  const waterGoalMl = profile ? calculateWaterGoal(profile) : 2000
   const currentNav = NAV.find((item) => item.page === page) ?? NAV[0]
 
   useEffect(() => {
@@ -98,6 +154,19 @@ export default function App() {
     return () => {
       cancelled = true
     }
+  }, [])
+
+  useEffect(() => {
+    void requestPersistentStorage()
+  }, [])
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('action') !== 'add') return
+    setAddState({ meal: mealForNow(), mode: 'entry' })
+    params.delete('action')
+    const query = params.toString()
+    window.history.replaceState({}, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
   }, [])
 
   useEffect(() => {
@@ -115,15 +184,50 @@ export default function App() {
   }, [theme, ready])
 
   useEffect(() => {
+    const updateDate = () => {
+      if (document.visibilityState === 'visible' && followToday.current) {
+        const today = dateKey(new Date())
+        setDate((current) => (current === today ? current : today))
+      }
+    }
+    document.addEventListener('visibilitychange', updateDate)
+    window.addEventListener('focus', updateDate)
     return () => {
-      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+      document.removeEventListener('visibilitychange', updateDate)
+      window.removeEventListener('focus', updateDate)
     }
   }, [])
 
-  const showToast = useCallback((message: string) => {
-    setToast(message)
+  const checkBackup = useCallback(async () => {
+    const snoozedUntil = localStorage.getItem(BACKUP_SNOOZE_KEY)
+    if (snoozedUntil && Date.parse(snoozedUntil) > Date.now()) {
+      setBackupNeeded(false)
+      return
+    }
+    const status = await backupStatus()
+    setBackupNeeded(status.needsBackup)
+    setLastBackupAt(status.lastBackupAt)
+  }, [])
+
+  useEffect(() => {
+    void checkBackup()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void checkBackup()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [checkBackup])
+
+  const showToast = useCallback((message: string, action?: ToastAction) => {
+    setToast({ message, action })
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(''), 2800)
+    toastTimer.current = window.setTimeout(() => setToast(null), action ? 6500 : 2800)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    }
   }, [])
 
   useEffect(() => {
@@ -132,16 +236,27 @@ export default function App() {
     return () => window.removeEventListener('nutritrack:offline-ready', onOffline)
   }, [showToast])
 
-  const openDay = useCallback((key: string) => {
+  const changeDate = useCallback((key: string) => {
+    followToday.current = key === dateKey()
     setDate(key)
-    setPage('report')
   }, [])
+
+  const openDay = useCallback((key: string) => {
+    changeDate(key)
+    setPage('today')
+  }, [changeDate])
 
   const openCalendar = useCallback(() => setPage('calendar'), [])
 
-  const createEntry = async (food: Food, grams: number, meal: Meal, time?: string) => {
+  const createEntry = async (
+    food: Food,
+    grams: number,
+    meal: Meal,
+    time?: string,
+    extra?: { quantity?: number; unit?: Food['unit']; unitLabel?: string },
+  ) => {
     const nutrition = nutritionForGrams(food, grams)
-    await db.entries.add({
+    const entry = {
       id: createId(),
       date,
       meal,
@@ -153,12 +268,24 @@ export default function App() {
       protein100: food.protein100,
       fat100: food.fat100,
       carbs100: food.carbs100,
+      recipeId: food.recipeId,
+      quantity: extra?.quantity,
+      unit: extra?.unit ?? food.unit,
+      unitLabel: extra?.unitLabel ?? food.servingLabel,
       ...nutrition,
       createdAt: new Date().toISOString(),
-    })
+    }
+    await db.entries.add(entry)
+    return entry
   }
 
-  const createPlan = async (food: Food, grams: number, meal: Meal, time?: string) => {
+  const createPlan = async (
+    food: Food,
+    grams: number,
+    meal: Meal,
+    time?: string,
+    extra?: { quantity?: number; unit?: Food['unit']; unitLabel?: string },
+  ) => {
     const nutrition = nutritionForGrams(food, grams)
     await db.plans.add({
       id: createId(),
@@ -172,6 +299,10 @@ export default function App() {
       protein100: food.protein100,
       fat100: food.fat100,
       carbs100: food.carbs100,
+      recipeId: food.recipeId,
+      quantity: extra?.quantity,
+      unit: extra?.unit ?? food.unit,
+      unitLabel: extra?.unitLabel ?? food.servingLabel,
       ...nutrition,
       done: false,
       createdAt: new Date().toISOString(),
@@ -180,12 +311,19 @@ export default function App() {
 
   const handleModalAdd = async (food: Food, grams: number, time?: string) => {
     if (!addState) return
+    await touchFoodPref(food.id)
     if (addState.mode === 'plan') {
       await createPlan(food, grams, addState.meal, time)
       showToast(`В плане: ${food.name}`)
     } else {
-      await createEntry(food, grams, addState.meal, time)
-      showToast(`Добавлено: ${food.name}`)
+      const entry = await createEntry(food, grams, addState.meal, time)
+      showToast(`Добавлено: ${food.name}`, {
+        label: 'Отменить',
+        onClick: () => {
+          void db.entries.delete(entry.id)
+          showToast('Добавление отменено')
+        },
+      })
     }
   }
 
@@ -196,8 +334,16 @@ export default function App() {
   }
 
   const deleteEntry = async (id: string) => {
+    const entry = await db.entries.get(id)
+    if (!entry) return
     await db.entries.delete(id)
-    showToast('Запись удалена')
+    showToast('Запись удалена', {
+      label: 'Отменить',
+      onClick: () => {
+        void db.entries.add(entry)
+        showToast('Запись восстановлена')
+      },
+    })
   }
 
   const togglePlan = async (id: string, done: boolean) => {
@@ -205,28 +351,144 @@ export default function App() {
   }
 
   const deletePlan = async (id: string) => {
+    const plan = await db.plans.get(id)
+    if (!plan) return
     await db.plans.delete(id)
-    showToast('Блюдо удалено из плана')
+    showToast('Блюдо удалено из плана', {
+      label: 'Отменить',
+      onClick: () => {
+        void db.plans.add(plan)
+        showToast('Блюдо восстановлено')
+      },
+    })
   }
 
   const planToDiary = async (plan: PlanEntry) => {
-    await createEntry(
-      {
-        id: plan.foodId ?? plan.id,
-        name: plan.foodName,
-        source: 'custom',
-        kcal100: plan.kcal100,
-        protein100: plan.protein100,
-        fat100: plan.fat100,
-        carbs100: plan.carbs100,
-        isCustom: false,
-        cachedAt: new Date().toISOString(),
-      },
-      plan.grams,
-      plan.meal,
-    )
+    if (plan.done) return
+    const food: Food = {
+      id: plan.foodId ?? plan.id,
+      name: plan.foodName,
+      source: plan.recipeId ? 'recipe' : 'custom',
+      recipeId: plan.recipeId,
+      kcal100: plan.kcal100,
+      protein100: plan.protein100,
+      fat100: plan.fat100,
+      carbs100: plan.carbs100,
+      isCustom: false,
+      cachedAt: new Date().toISOString(),
+    }
+    await createEntry(food, plan.grams, plan.meal, plan.time, {
+      quantity: plan.quantity,
+      unit: plan.unit,
+      unitLabel: plan.unitLabel,
+    })
     await db.plans.update(plan.id, { done: true })
     showToast(`${plan.foodName} — в дневнике`)
+  }
+
+  const copyPlans = async (fromDate: string, toDate: string) => {
+    const source = await db.plans.where('date').equals(fromDate).toArray()
+    if (!source.length) return []
+    const copies = source.map((plan) => ({
+      ...plan,
+      id: createId(),
+      date: toDate,
+      done: false,
+      createdAt: new Date().toISOString(),
+    }))
+    await db.plans.bulkAdd(copies)
+    return copies
+  }
+
+  const copyDay = async (days: number) => {
+    const target = addDays(date, days)
+    const copies = await copyPlans(date, target)
+    if (copies.length) showToast(`План скопирован на ${target.slice(5)}`)
+  }
+
+  const clearDay = async () => {
+    const current = plans ?? []
+    if (!current.length) return
+    const removed = [...current]
+    await db.plans.bulkDelete(removed.map((plan) => plan.id))
+    showToast('План дня очищен', {
+      label: 'Отменить',
+      onClick: () => {
+        void db.plans.bulkAdd(removed)
+        showToast('План восстановлен')
+      },
+    })
+  }
+
+  const copyWeek = async () => {
+    if (!weekPlans.length) return
+    const copies = [...weekPlans].map((plan) => ({
+      ...plan,
+      id: createId(),
+      date: addDays(plan.date, 7),
+      done: false,
+      createdAt: new Date().toISOString(),
+    }))
+    await db.plans.bulkAdd(copies)
+    showToast('Неделя скопирована на следующую')
+  }
+
+  const clearWeek = async () => {
+    if (!weekPlans.length) return
+    const removed = [...weekPlans]
+    await db.plans.bulkDelete(removed.map((plan) => plan.id))
+    showToast('План недели очищен', {
+      label: 'Отменить',
+      onClick: () => {
+        void db.plans.bulkAdd(removed)
+        showToast('План восстановлен')
+      },
+    })
+  }
+
+  const savePlanTemplate = async (name: string) => {
+    await saveTemplateDb({
+      id: createId(),
+      name,
+      items: plansToTemplateItems(plans ?? []),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    })
+    showToast('Шаблон сохранён')
+  }
+
+  const applyTemplate = async (id: string) => {
+    const template = await db.templates.get(id)
+    if (!template) return
+    const now = new Date().toISOString()
+    const next: PlanEntry[] = template.items.map((item) => {
+      const factor = item.grams / 100
+      return {
+        id: createId(),
+        date,
+        meal: item.meal,
+        time: item.time,
+        foodId: item.foodId,
+        foodName: item.foodName,
+        grams: item.grams,
+        kcal100: item.kcal100,
+        protein100: item.protein100,
+        fat100: item.fat100,
+        carbs100: item.carbs100,
+        kcal: Math.round(item.kcal100 * factor * 10) / 10,
+        protein: Math.round(item.protein100 * factor * 10) / 10,
+        fat: Math.round(item.fat100 * factor * 10) / 10,
+        carbs: Math.round(item.carbs100 * factor * 10) / 10,
+        recipeId: item.recipeId,
+        quantity: item.quantity,
+        unit: item.unit,
+        unitLabel: item.unitLabel,
+        done: false,
+        createdAt: now,
+      }
+    })
+    if (next.length) await db.plans.bulkAdd(next)
+    showToast('Шаблон применён')
   }
 
   const saveUserProfile = async (next: Profile) => {
@@ -234,20 +496,70 @@ export default function App() {
     showToast('Профиль сохранён')
   }
 
-  const addWeight = async (weightKg: number) => {
-    const today = dateKey(new Date())
-    const existing = await db.weights.where('date').equals(today).first()
+  const addWeight = async (weightDate: string, weightKg: number) => {
+    const existing = await db.weights.where('date').equals(weightDate).first()
     if (existing) {
       await db.weights.update(existing.id, { weightKg })
     } else {
-      await db.weights.add({ id: createId(), date: today, weightKg, createdAt: new Date().toISOString() })
+      await db.weights.add({ id: createId(), date: weightDate, weightKg, createdAt: new Date().toISOString() })
     }
-    if (profile) await saveProfile({ ...profile, weightKg, updatedAt: new Date().toISOString() })
+    if (profile && weightDate === dateKey(new Date())) {
+      await saveProfile({ ...profile, weightKg, updatedAt: new Date().toISOString() })
+    }
   }
 
   const deleteWeight = async (id: string) => {
+    const entry = await db.weights.get(id)
+    if (!entry) return
     await db.weights.delete(id)
-    showToast('Запись веса удалена')
+    showToast('Запись веса удалена', {
+      label: 'Отменить',
+      onClick: () => {
+        void db.weights.add(entry)
+        showToast('Запись восстановлена')
+      },
+    })
+  }
+
+  const addWater = async (ml: number) => {
+    await addWaterEntry(date, ml)
+  }
+
+  const deleteLastWater = async () => {
+    const list = await db.water.where('date').equals(date).toArray()
+    const last = [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+    if (!last) return
+    await deleteWater(last.id)
+    showToast('Запись воды удалена', {
+      label: 'Отменить',
+      onClick: () => {
+        void db.water.add(last)
+        showToast('Вода восстановлена')
+      },
+    })
+  }
+
+  const saveBackupNow = async () => {
+    setBackupBusy(true)
+    try {
+      const data = await exportBackup()
+      const result = await saveBackupFile(data)
+      await markBackupDone()
+      await createBackupSnapshot()
+      setBackupNeeded(false)
+      setLastBackupAt(new Date().toISOString())
+      showToast(result === 'shared' ? 'Копия сохранена или отправлена' : 'Копия скачана в файлы')
+    } catch {
+      showToast('Не удалось сохранить копию')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  const snoozeBackup = () => {
+    const until = new Date(Date.now() + 3 * 86_400_000).toISOString()
+    localStorage.setItem(BACKUP_SNOOZE_KEY, until)
+    setBackupNeeded(false)
   }
 
   if (!ready) {
@@ -281,32 +593,54 @@ export default function App() {
         return (
           <TodayPage
             date={date}
-            onChangeDate={setDate}
+            onChangeDate={changeDate}
             onOpenCalendar={openCalendar}
             onOpenDay={openDay}
             entries={entries ?? []}
+            water={water ?? []}
+            waterGoalMl={waterGoalMl}
             profile={profile}
             targets={targets}
             onAdd={(meal) => setAddState({ meal, mode: 'entry' })}
             onUpdateGrams={(id, grams) => void updateGrams(id, grams)}
             onDelete={(id) => void deleteEntry(id)}
             onOpenProducts={() => setPage('products')}
+            onAddWater={(ml) => void addWater(ml)}
+            onDeleteLastWater={() => void deleteLastWater()}
           />
         )
       case 'calendar':
-        return <CalendarPage date={date} target={targets.calories} onOpenDay={openDay} />
+        return (
+          <CalendarPage
+            date={date}
+            target={targets.calories}
+            profile={profile}
+            targets={targets}
+            onOpenDay={openDay}
+          />
+        )
       case 'planner':
         return (
           <PlannerPage
             date={date}
-            onChangeDate={setDate}
+            onChangeDate={changeDate}
             onOpenCalendar={openCalendar}
             plans={plans ?? []}
+            weekPlans={weekPlans}
+            weekDates={weekDates}
             targets={targets}
+            templates={templates}
             onAdd={(meal) => setAddState({ meal, mode: 'plan' })}
             onToggle={(id, done) => void togglePlan(id, done)}
             onDelete={(id) => void deletePlan(id)}
             onToDiary={(plan) => void planToDiary(plan)}
+            onCopyDay={(days) => void copyDay(days)}
+            onClearDay={() => void clearDay()}
+            onCopyWeek={() => void copyWeek()}
+            onClearWeek={() => void clearWeek()}
+            onSaveTemplate={(name) => void savePlanTemplate(name)}
+            onApplyTemplate={(id) => void applyTemplate(id)}
+            onOpenShoppingList={() => setShoppingOpen(true)}
           />
         )
       case 'products':
@@ -322,7 +656,7 @@ export default function App() {
         return (
           <ReportPage
             date={date}
-            onChangeDate={setDate}
+            onChangeDate={changeDate}
             onOpenCalendar={openCalendar}
             profile={profile}
             targets={targets}
@@ -393,6 +727,12 @@ export default function App() {
             <h1>{page === 'today' ? 'Дневник питания' : currentNav.label}</h1>
           </div>
           <div className="topbar-actions">
+            {!online && (
+              <span className="offline-pill">
+                <WifiOff size={14} />
+                Офлайн
+              </span>
+            )}
             <button
               type="button"
               className="icon-button"
@@ -410,7 +750,17 @@ export default function App() {
           </div>
         </header>
 
-        <main>{pageContent}</main>
+        <main>
+          {backupNeeded && (
+            <BackupBanner
+              lastBackupAt={lastBackupAt}
+              busy={backupBusy}
+              onSave={() => void saveBackupNow()}
+              onSnooze={snoozeBackup}
+            />
+          )}
+          {pageContent}
+        </main>
 
         <nav className="bottom-nav" aria-label="Мобильная навигация">
           {MOBILE_NAV.slice(0, 2).map((item) => {
@@ -463,12 +813,32 @@ export default function App() {
         />
       )}
 
+      <ShoppingList
+        open={shoppingOpen}
+        plans={weekPlans}
+        recipes={recipes}
+        onClose={() => setShoppingOpen(false)}
+        onToast={showToast}
+      />
+
       {toast && (
-        <div className="toast" role="status">
+        <div className="toast" role="status" aria-live="polite">
           <span>
             <Check size={15} />
           </span>
-          {toast}
+          <span>{toast.message}</span>
+          {toast.action && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                toast.action?.onClick()
+                setToast(null)
+              }}
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>

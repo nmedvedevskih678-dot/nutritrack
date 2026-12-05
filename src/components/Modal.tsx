@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
@@ -13,6 +13,15 @@ interface ModalProps {
   className?: string
 }
 
+const FOCUSABLE = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(',')
+
 export default function Modal({
   open,
   title,
@@ -23,17 +32,47 @@ export default function Modal({
   size = 'md',
   className = '',
 }: ModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null)
+
   useEffect(() => {
     if (!open) return
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const panel = panelRef.current
+    const focusables = panel ? [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)] : []
+    const target = focusables.find((element) => element.offsetParent !== null) ?? panel
+    target?.focus({ preventScroll: true })
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab' || !panel) return
+      const items = [...panel.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.offsetParent !== null)
+      if (!items.length) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
-    const previous = document.body.style.overflow
+
+    const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    window.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
     return () => {
-      document.body.style.overflow = previous
-      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown, true)
+      previous?.focus({ preventScroll: true })
     }
   }, [open, onClose])
 
@@ -46,7 +85,14 @@ export default function Modal({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className={`modal modal-${size} ${className}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div
+        ref={panelRef}
+        className={`modal modal-${size} ${className}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        tabIndex={-1}
+      >
         <div className="modal-head">
           <div>
             <h2>{title}</h2>

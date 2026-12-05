@@ -1,10 +1,35 @@
-import { useRef, useState, type ChangeEvent } from 'react'
-import { Database, Download, HardDrive, Moon, RefreshCw, RotateCcw, ShieldCheck, Sun, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import {
+  Database,
+  Download,
+  HardDrive,
+  History,
+  Moon,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Sun,
+  Upload,
+} from 'lucide-react'
 import InstallCard from '../components/InstallCard'
-import { exportBackup, importBackup, resetEverything, type BackupData } from '../lib/db'
-import { downloadBlob } from '../lib/download'
+import {
+  backupStatus,
+  createBackupSnapshot,
+  exportBackup,
+  importBackup,
+  listBackupSnapshots,
+  markBackupDone,
+  resetEverything,
+  restoreBackupSnapshot,
+  type BackupSnapshot,
+  type BackupStatus,
+} from '../lib/db'
+import { parseBackup } from '../lib/backup'
+import { saveBackupFile } from '../lib/backupFile'
+import { formatBytes, getStorageInfo, requestPersistentStorage, type StorageInfo } from '../lib/storage'
 import { updateSW } from '../lib/pwa'
-import type { Theme } from '../lib/types'
+import { formatShortDate } from '../lib/date'
+import type { BackupData, BackupMode, Theme } from '../lib/types'
 
 interface SettingsPageProps {
   theme: Theme
@@ -15,38 +40,100 @@ interface SettingsPageProps {
 export default function SettingsPage({ theme, onChangeTheme, onToast }: SettingsPageProps) {
   const fileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState<BackupStatus | null>(null)
+  const [snapshots, setSnapshots] = useState<BackupSnapshot[]>([])
+  const [storage, setStorage] = useState<StorageInfo | null>(null)
+  const [pending, setPending] = useState<BackupData | null>(null)
+  const [importName, setImportName] = useState('')
 
-  const exportData = async () => {
+  const refresh = async () => {
+    const [nextStatus, nextSnapshots, nextStorage] = await Promise.all([
+      backupStatus(),
+      listBackupSnapshots(),
+      getStorageInfo(),
+    ])
+    setStatus(nextStatus)
+    setSnapshots(nextSnapshots)
+    setStorage(nextStorage)
+  }
+
+  useEffect(() => {
+    void refresh()
+  }, [])
+
+  const saveBackup = async () => {
     setBusy(true)
     try {
       const data = await exportBackup()
-      downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `nutritrack-backup-${data.exportedAt.slice(0, 10)}.json`)
-      onToast('Резервная копия сохранена')
+      const result = await saveBackupFile(data)
+      await markBackupDone()
+      await createBackupSnapshot()
+      await refresh()
+      onToast(result === 'shared' ? 'Копия сохранена или отправлена' : 'Копия скачана в файлы')
+    } catch {
+      onToast('Не удалось сохранить копию')
     } finally {
       setBusy(false)
     }
   }
 
-  const importData = async (event: ChangeEvent<HTMLInputElement>) => {
+  const pickImport = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
-    if (!window.confirm('Импорт заменит все текущие данные. Продолжить?')) return
     setBusy(true)
     try {
       const text = await file.text()
-      const parsed = JSON.parse(text) as BackupData
-      await importBackup(parsed)
-      onToast('Данные восстановлены из резервной копии')
-    } catch {
-      onToast('Не удалось прочитать файл резервной копии')
+      const parsed = parseBackup(JSON.parse(text))
+      setPending(parsed)
+      setImportName(file.name)
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'Не удалось прочитать файл копии')
     } finally {
       setBusy(false)
     }
   }
 
+  const applyImport = async (mode: BackupMode) => {
+    if (!pending) return
+    setBusy(true)
+    try {
+      await importBackup(pending, mode)
+      onToast(mode === 'merge' ? 'Данные объединены' : 'Данные восстановлены')
+      window.setTimeout(() => location.reload(), 500)
+    } catch (error) {
+      onToast(error instanceof Error ? error.message : 'Не удалось восстановить данные')
+      setBusy(false)
+    }
+  }
+
+  const restoreSnapshot = async (snapshot: BackupSnapshot) => {
+    if (!window.confirm(`Восстановить копию от ${formatShortDate(snapshot.createdAt.slice(0, 10))}? Текущие данные будут заменены.`)) return
+    setBusy(true)
+    try {
+      await restoreBackupSnapshot(snapshot.id)
+      onToast('Копия восстановлена')
+      window.setTimeout(() => location.reload(), 500)
+    } catch {
+      onToast('Не удалось восстановить снимок')
+      setBusy(false)
+    }
+  }
+
+  const keepStorage = async () => {
+    const result = await requestPersistentStorage()
+    await refresh()
+    onToast(
+      result === 'granted'
+        ? 'Хранилище защищено от автоматической очистки'
+        : result === 'unsupported'
+          ? 'Браузер не поддерживает постоянное хранилище'
+          : 'Браузер не разрешил постоянное хранилище',
+    )
+  }
+
   const reset = async () => {
-    if (!window.confirm('Удалить профиль, дневник, план и свои продукты? Это действие необратимо.')) return
+    if (!window.confirm('Удалить профиль, дневник, план, рецепты, воду и свои продукты? Это действие необратимо.')) return
     setBusy(true)
     try {
       await resetEverything()
@@ -55,15 +142,6 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
     } finally {
       setBusy(false)
     }
-  }
-
-  const keepStorage = async () => {
-    if (!navigator.storage?.persist) {
-      onToast('Браузер не поддерживает постоянное хранилище')
-      return
-    }
-    const granted = await navigator.storage.persist()
-    onToast(granted ? 'Хранилище защищено от автоматической очистки' : 'Браузер не разрешил постоянное хранилище')
   }
 
   const checkUpdate = async () => {
@@ -115,6 +193,110 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
         <section className="panel">
           <div className="panel-head">
             <div>
+              <span className="eyebrow">Данные</span>
+              <h2>Резервная копия</h2>
+            </div>
+            <Database size={18} />
+          </div>
+          <p className="panel-text">
+            {status?.lastBackupAt
+              ? `Последняя копия: ${formatShortDate(status.lastBackupAt.slice(0, 10)).replace(/\.$/, '')}. С тех пор добавлено записей: ${status.entriesSinceBackup}.`
+              : 'Копий ещё не было. Сохраните файл в «Файлы» или iCloud Drive — это защитит данные, если iOS очистит хранилище Safari.'}
+          </p>
+          <div className="button-row">
+            <button type="button" className="button primary" onClick={() => void saveBackup()} disabled={busy}>
+              <Download size={16} /> Сохранить копию
+            </button>
+            <button type="button" className="button secondary" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <Upload size={16} /> Импорт
+            </button>
+            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(event) => void pickImport(event)} />
+          </div>
+
+          {pending && (
+            <div className="import-choice">
+              <p>
+                Файл <strong>{importName}</strong>. Заменить текущие данные или объединить с ними?
+              </p>
+              <div className="button-row">
+                <button type="button" className="button danger" onClick={() => void applyImport('replace')} disabled={busy}>
+                  Заменить всё
+                </button>
+                <button type="button" className="button primary" onClick={() => void applyImport('merge')} disabled={busy}>
+                  Объединить
+                </button>
+                <button type="button" className="button ghost" onClick={() => setPending(null)} disabled={busy}>
+                  Отмена
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="snapshot-block">
+            <div className="panel-head">
+              <div>
+                <span className="eyebrow">Локальные снимки</span>
+                <h2><History size={16} /> Последние копии</h2>
+              </div>
+            </div>
+            {snapshots.length ? (
+              <div className="snapshot-list">
+                {snapshots.map((snapshot) => (
+                  <div className="snapshot-row" key={snapshot.id}>
+                    <span>{formatShortDate(snapshot.createdAt.slice(0, 10))}</span>
+                    <strong>{formatBytes(new Blob([snapshot.json]).size)}</strong>
+                    <button type="button" className="button ghost small" onClick={() => void restoreSnapshot(snapshot)} disabled={busy}>
+                      Восстановить
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="muted-note">Снимки создаются автоматически при сохранении копии. Хранятся последние 3.</p>
+            )}
+            <p className="muted-note">
+              Снимки лежат в хранилище приложения: они спасают от случайного сброса, но не от очистки Safari. Для защиты нужна внешняя копия.
+            </p>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Хранилище</span>
+              <h2>Защита от очистки</h2>
+            </div>
+            <HardDrive size={18} />
+          </div>
+          <p className="panel-text">
+            {storage?.persisted
+              ? 'Хранилище помечено как постоянное. iOS реже очищает такие данные, но внешняя копия всё равно нужна.'
+              : 'Попросите браузер не очищать данные автоматически. Это снижает риск, но не заменяет резервную копию.'}
+          </p>
+          {storage?.supported && (
+            <div className="storage-meter">
+              <div className="storage-meter-head">
+                <span>Занято {formatBytes(storage.usage)}</span>
+                <span>из {formatBytes(storage.quota)}</span>
+              </div>
+              <div className="storage-track">
+                <span style={{ width: `${Math.max(2, storage.percent)}%` }} />
+              </div>
+            </div>
+          )}
+          <div className="button-row">
+            <button type="button" className="button secondary" onClick={() => void keepStorage()} disabled={busy}>
+              <HardDrive size={16} /> Защитить хранилище
+            </button>
+            <button type="button" className="button ghost" onClick={() => void refresh()} disabled={busy}>
+              <RefreshCw size={15} /> Обновить
+            </button>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
               <span className="eyebrow">Оформление</span>
               <h2>Тема</h2>
             </div>
@@ -151,43 +333,12 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
           </p>
           <div className="button-row">
             <button type="button" className="button secondary" onClick={() => void checkUpdate()} disabled={busy}>
-              <RefreshCw size={16} />
-              Проверить обновление
+              <RefreshCw size={16} /> Проверить обновление
             </button>
             <button type="button" className="button primary" onClick={() => void applyUpdate()} disabled={busy}>
-              <Download size={16} />
-              Обновить приложение
+              <Download size={16} /> Обновить приложение
             </button>
           </div>
-        </section>
-
-        <section className="panel">
-          <div className="panel-head">
-            <div>
-              <span className="eyebrow">Данные</span>
-              <h2>Резервная копия</h2>
-            </div>
-            <Database size={18} />
-          </div>
-          <p className="panel-text">
-            Профиль, дневник, план, вес и свои продукты хранятся в IndexedDB браузера. Экспортируйте JSON, чтобы
-            перенести данные на другое устройство или восстановить после очистки Safari.
-          </p>
-          <div className="button-row">
-            <button type="button" className="button primary" onClick={() => void exportData()} disabled={busy}>
-              <Download size={16} />
-              Экспорт
-            </button>
-            <button type="button" className="button secondary" onClick={() => fileRef.current?.click()} disabled={busy}>
-              <Upload size={16} />
-              Импорт
-            </button>
-            <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={(event) => void importData(event)} />
-          </div>
-          <button type="button" className="button ghost full-width" onClick={() => void keepStorage()}>
-            <HardDrive size={16} />
-            Защитить хранилище от очистки
-          </button>
         </section>
 
         <section className="panel danger-panel">
@@ -198,10 +349,9 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
             </div>
             <RotateCcw size={18} />
           </div>
-          <p className="panel-text">Удалит профиль, дневник, планы, вес и свои продукты. Базовый справочник останется.</p>
+          <p className="panel-text">Удалит профиль, дневник, планы, рецепты, воду, вес и свои продукты. Базовый справочник останется.</p>
           <button type="button" className="button danger" onClick={() => void reset()} disabled={busy}>
-            <RotateCcw size={16} />
-            Сбросить всё
+            <RotateCcw size={16} /> Сбросить всё
           </button>
         </section>
 
@@ -219,8 +369,9 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
           <ul className="about-list">
             <li>Данные продуктов: Open Food Facts, лицензия ODbL.</li>
             <li>Расчёт нормы: Mifflin-St Jeor, белки и жиры настраиваются.</li>
-            <li>PDF создаётся локально, без отправки на сервер.</li>
+            <li>PDF и CSV создаются локально, без отправки на сервер.</li>
             <li>Штрихкод сканируется камерой; нужен HTTPS.</li>
+            <li>Вода, рецепты, цели и графики хранятся в IndexedDB на устройстве.</li>
           </ul>
         </section>
       </div>

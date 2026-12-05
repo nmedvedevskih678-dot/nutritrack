@@ -1,27 +1,39 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Activity, Flame, Plus, Save, Scale, Target, Trash2 } from 'lucide-react'
+import { Activity, Droplets, Flame, Plus, Save, Scale, Target, Trash2, TrendingDown, TrendingUp } from 'lucide-react'
 import type { ActivityLevel, GoalType, Profile, WeightEntry } from '../lib/types'
 import {
   ACTIVITY_HINTS,
   ACTIVITY_LABELS,
   GOAL_LABELS,
+  calculateBmi,
+  calculateGoalProjection,
   calculateTargets,
+  calculateWaterGoal,
 } from '../lib/nutrition'
-import { formatShortDate } from '../lib/date'
+import { dateKey, formatShortDate } from '../lib/date'
 import { formatNumber, parseDecimal } from '../lib/format'
 import NumberField from '../components/NumberField'
+import WeightChart from '../components/WeightChart'
 
 interface ProfilePageProps {
   profile: Profile
   weights: WeightEntry[]
   onSave: (profile: Profile) => Promise<void>
-  onAddWeight: (weightKg: number) => Promise<void>
+  onAddWeight: (date: string, weightKg: number) => Promise<void>
   onDeleteWeight: (id: string) => Promise<void>
   onToast: (message: string) => void
 }
 
 const ACTIVITIES = Object.keys(ACTIVITY_LABELS) as ActivityLevel[]
 const GOALS = Object.keys(GOAL_LABELS) as GoalType[]
+
+function bmiLabel(bmi: number): string {
+  if (bmi <= 0) return '—'
+  if (bmi < 18.5) return 'недостаточный вес'
+  if (bmi < 25) return 'норма'
+  if (bmi < 30) return 'избыточный вес'
+  return 'ожирение'
+}
 
 export default function ProfilePage({
   profile,
@@ -33,8 +45,12 @@ export default function ProfilePage({
 }: ProfilePageProps) {
   const [draft, setDraft] = useState(profile)
   const [weightInput, setWeightInput] = useState(String(profile.weightKg))
+  const [weightDate, setWeightDate] = useState(dateKey())
   const [busy, setBusy] = useState(false)
   const targets = useMemo(() => calculateTargets(draft), [draft])
+  const projection = useMemo(() => calculateGoalProjection(draft), [draft])
+  const bmi = useMemo(() => calculateBmi(draft), [draft])
+  const waterGoal = useMemo(() => calculateWaterGoal(draft), [draft])
 
   useEffect(() => {
     setDraft(profile)
@@ -58,7 +74,7 @@ export default function ProfilePage({
   const addWeight = async () => {
     const value = parseDecimal(weightInput)
     if (!Number.isFinite(value) || value < 35 || value > 250) return
-    await onAddWeight(value)
+    await onAddWeight(weightDate, value)
     setWeightInput(String(value))
     onToast('Вес записан')
   }
@@ -152,8 +168,83 @@ export default function ProfilePage({
 
           <div className="field-grid three">
             <label className="field">
+              <span className="field-label">Целевой вес, кг</span>
+              <input
+                type="number"
+                min="35"
+                max="250"
+                step="0.1"
+                placeholder="Не задан"
+                value={draft.targetWeightKg ?? ''}
+                onChange={(event) => {
+                  const parsed = parseDecimal(event.target.value)
+                  update('targetWeightKg', Number.isFinite(parsed) ? parsed : null)
+                }}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Темп, кг/нед</span>
+              <input
+                type="number"
+                min="0.1"
+                max="1.5"
+                step="0.05"
+                value={draft.goalRateKgPerWeek ?? 0.5}
+                onChange={(event) => update('goalRateKgPerWeek', parseDecimal(event.target.value) || 0.5)}
+              />
+            </label>
+            <label className="field">
+              <span className="field-label">Дата цели</span>
+              <input
+                type="date"
+                value={draft.goalDate ?? ''}
+                onChange={(event) => update('goalDate', event.target.value || null)}
+              />
+            </label>
+          </div>
+
+          {projection && (
+            <div className={`goal-projection ${projection.aggressive ? 'is-warning' : ''}`}>
+              {projection.direction === 'maintain' ? (
+                <strong>Вес уже на цели</strong>
+              ) : (
+                <>
+                  <strong>
+                    {projection.direction === 'lose' ? 'Снизить' : 'Набрать'} {formatNumber(Math.abs(projection.deltaKg), 1)} кг
+                  </strong>
+                  <span>
+                    {projection.weeks > 0
+                      ? `≈ ${projection.weeks} нед. при ${formatNumber(projection.weeklyRate, 2)} кг/нед · к ${formatShortDate(projection.targetDate)}`
+                      : `к ${formatShortDate(projection.targetDate)}`}
+                  </span>
+                </>
+              )}
+              {projection.aggressive && <small>Темп выше 1% веса в неделю — стоит обсудить с врачом.</small>}
+            </div>
+          )}
+
+          <div className="metrics-row">
+            <div>
+              <span>ИМТ</span>
+              <strong>{bmi > 0 ? formatNumber(bmi, 1) : '—'}</strong>
+              <small>{bmiLabel(bmi)}</small>
+            </div>
+            <div>
+              <span>BMR</span>
+              <strong>{formatNumber(targets.bmr, 0)}</strong>
+              <small>базовый обмен</small>
+            </div>
+            <div>
+              <span>TDEE</span>
+              <strong>{formatNumber(targets.tdee, 0)}</strong>
+              <small>с активностью</small>
+            </div>
+          </div>
+
+          <div className="field-grid three">
+            <label className="field">
               <span className="field-label">Белки, г/кг</span>
-              <input type="number" min="0.8" max="3" step="0.1" value={draft.proteinPerKg} onChange={(event) => update('proteinPerKg', Number(event.target.value))} />
+              <input type="number" min="0.8" max="3" step="0.1" value={Number(draft.proteinPerKg.toFixed(2))} onChange={(event) => update('proteinPerKg', Number(event.target.value))} />
             </label>
             <label className="field">
               <span className="field-label">Жиры, %</span>
@@ -203,15 +294,69 @@ export default function ProfilePage({
         <section className="panel">
           <div className="panel-head">
             <div>
+              <span className="eyebrow">Вода и настройки</span>
+              <h2>Дневная цель</h2>
+            </div>
+            <Droplets size={18} />
+          </div>
+          <div className="field">
+            <span className="field-label">Расчёт воды</span>
+            <div className="segmented">
+              <button type="button" className={draft.waterGoalMode === 'fixed' ? 'active' : ''} onClick={() => update('waterGoalMode', 'fixed')}>
+                Фиксированная
+              </button>
+              <button type="button" className={draft.waterGoalMode === 'weight' ? 'active' : ''} onClick={() => update('waterGoalMode', 'weight')}>
+                30 мл/кг
+              </button>
+            </div>
+          </div>
+          {draft.waterGoalMode === 'fixed' ? (
+            <label className="field">
+              <span className="field-label">Цель, мл</span>
+              <input
+                type="number"
+                min="500"
+                max="5000"
+                step="50"
+                value={draft.waterGoalMl}
+                onChange={(event) => update('waterGoalMl', Math.max(0, Number(event.target.value) || 0))}
+              />
+            </label>
+          ) : (
+            <p className="panel-text">Расчёт: {formatNumber(waterGoal, 0)} мл (30 мл × {formatNumber(draft.weightKg, 1)} кг).</p>
+          )}
+          <label className="field">
+            <span className="field-label">Первый день недели</span>
+            <select value={draft.firstDayOfWeek} onChange={(event) => update('firstDayOfWeek', Number(event.target.value) === 0 ? 0 : 1)}>
+              <option value={1}>Понедельник</option>
+              <option value={0}>Воскресенье</option>
+            </select>
+          </label>
+          <p className="panel-text">Вода и первый день недели применяются сразу после сохранения профиля.</p>
+          <button type="button" className="button primary" onClick={() => void save()} disabled={busy}>
+            <Save size={16} />
+            {busy ? 'Сохраняем…' : 'Сохранить'}
+          </button>
+        </section>
+
+        <section className="panel weight-panel">
+          <div className="panel-head">
+            <div>
               <span className="eyebrow">Динамика</span>
               <h2>Журнал веса</h2>
             </div>
             <Scale size={18} />
           </div>
 
+          <WeightChart weights={weights} goalWeightKg={draft.targetWeightKg} />
+
           <div className="weight-add">
             <label className="field">
-              <span className="field-label">Новый вес, кг</span>
+              <span className="field-label">Дата</span>
+              <input type="date" value={weightDate} max={dateKey()} onChange={(event) => setWeightDate(event.target.value)} />
+            </label>
+            <label className="field">
+              <span className="field-label">Вес, кг</span>
               <input
                 type="number"
                 min="35"
@@ -253,10 +398,15 @@ export default function ProfilePage({
 
           {weights.length > 1 && (
             <p className="muted-note">
-              Изменение за период: {formatNumber(
-                weights[weights.length - 1].weightKg - weights[0].weightKg,
-                1,
-              )} кг.
+              Изменение за период:{' '}
+              <strong>
+                {weights[weights.length - 1].weightKg - weights[0].weightKg > 0 ? (
+                  <TrendingUp size={13} />
+                ) : (
+                  <TrendingDown size={13} />
+                )}{' '}
+                {formatNumber(weights[weights.length - 1].weightKg - weights[0].weightKg, 1)} кг
+              </strong>
             </p>
           )}
         </section>

@@ -60,15 +60,16 @@ export function useFoodSearch(query: string, enabled = true) {
       return
     }
     let cancelled = false
+    const controller = new AbortController()
     setLoading(true)
     setError('')
     const timer = window.setTimeout(() => {
-      void searchOpenFoodFacts(query)
+      void searchOpenFoodFacts(query, controller.signal)
         .then((foods) => {
           if (!cancelled) setRemote(foods)
         })
         .catch((err: unknown) => {
-          if (cancelled) return
+          if (cancelled || controller.signal.aborted) return
           const message = err instanceof Error ? err.message : 'Не удалось выполнить сетевой поиск'
           setError(message)
           setRemote([])
@@ -79,6 +80,7 @@ export function useFoodSearch(query: string, enabled = true) {
     }, 450)
     return () => {
       cancelled = true
+      controller.abort()
       window.clearTimeout(timer)
     }
   }, [query, enabled, online])
