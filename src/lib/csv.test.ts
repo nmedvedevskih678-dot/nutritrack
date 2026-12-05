@@ -25,8 +25,15 @@ describe('csv export', () => {
     const csv = entriesToCsv([entry])
     expect(csv.startsWith('\uFEFF')).toBe(true)
     expect(csv).toContain('Дата;Время;Приём;Продукт')
+    expect(csv).toContain('Количество;Ед.;Ккал')
     expect(csv).toContain('"Суп; ""домашний"""')
     expect(csv).toContain('08:30;Завтрак')
+    expect(csv).toContain('250;г;125')
+  })
+
+  it('exports drinks in millilitres', () => {
+    const csv = entriesToCsv([{ ...entry, id: 'drink', foodName: 'Кола', unit: 'ml', grams: 330, kcal: 138.6 }])
+    expect(csv).toContain('Кола;330;мл;138,6')
   })
 
   it('builds readable file names', () => {

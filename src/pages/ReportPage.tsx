@@ -6,6 +6,7 @@ import { db } from '../lib/db'
 import type { Profile, Targets } from '../lib/types'
 import { MEAL_LABELS, MEAL_ORDER, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import { unitShort } from '../lib/units'
 import { downloadBlob } from '../lib/download'
 import { csvFileName, entriesToCsv } from '../lib/csv'
 import { saveCsvFile } from '../lib/backupFile'
@@ -300,7 +301,7 @@ export default function ReportPage({ date, onChangeDate, onOpenCalendar, profile
                       <thead>
                         <tr>
                           <th>Продукт</th>
-                          <th>Г</th>
+                          <th>Кол-во</th>
                           <th>Ккал</th>
                           <th>Б</th>
                           <th>Ж</th>
@@ -311,7 +312,7 @@ export default function ReportPage({ date, onChangeDate, onOpenCalendar, profile
                         {mealEntries.map((entry) => (
                           <tr key={entry.id}>
                             <td>{entry.foodName}</td>
-                            <td>{formatNumber(entry.grams, 0)}</td>
+                            <td>{formatNumber(entry.grams, 0)} {unitShort(entry.unit)}</td>
                             <td>{formatNumber(entry.kcal, 0)}</td>
                             <td>{formatNumber(entry.protein, 1)}</td>
                             <td>{formatNumber(entry.fat, 1)}</td>

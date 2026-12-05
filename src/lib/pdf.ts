@@ -5,6 +5,7 @@ import type { Entry, Meal, Profile, Targets, Totals } from './types'
 import { MEAL_LABELS, MEAL_ORDER, totalsFor } from './nutrition'
 import { formatLongDate } from './date'
 import { formatNumber } from './format'
+import { unitShort } from './units'
 import { downloadBlob } from './download'
 
 let fontBase64: string | null = null
@@ -29,6 +30,15 @@ async function loadFont(): Promise<string> {
 
 function entriesForMeal(entries: Entry[], meal: Meal): Entry[] {
   return entries.filter((entry) => entry.meal === meal)
+}
+
+function amountTotals(entries: Entry[]): string {
+  const grams = entries.filter((entry) => entry.unit !== 'ml').reduce((sum, entry) => sum + entry.grams, 0)
+  const milliliters = entries.filter((entry) => entry.unit === 'ml').reduce((sum, entry) => sum + entry.grams, 0)
+  return [
+    grams > 0 ? `${formatNumber(grams, 1)} г` : '',
+    milliliters > 0 ? `${formatNumber(milliliters, 1)} мл` : '',
+  ].filter(Boolean).join(' + ') || '—'
 }
 
 export interface PdfInput {
@@ -91,10 +101,10 @@ export async function buildDailyPdf({ date, entries, profile, targets, totals }:
     autoTable(doc, {
       startY: cursorY,
       margin: { left: margin, right: margin },
-      head: [['Продукт', 'Граммы', 'Ккал', 'Б, г', 'Ж, г', 'У, г']],
+      head: [['Продукт', 'Кол-во', 'Ккал', 'Б, г', 'Ж, г', 'У, г']],
       body: mealEntries.map((entry) => [
         entry.foodName,
-        formatNumber(entry.grams, 1),
+        `${formatNumber(entry.grams, 1)} ${unitShort(entry.unit)}`,
         formatNumber(entry.kcal, 0),
         formatNumber(entry.protein, 1),
         formatNumber(entry.fat, 1),
@@ -102,7 +112,7 @@ export async function buildDailyPdf({ date, entries, profile, targets, totals }:
       ]),
       foot: [[
         'Итого',
-        formatNumber(mealEntries.reduce((sum, entry) => sum + entry.grams, 0), 1),
+        amountTotals(mealEntries),
         formatNumber(mealTotals.kcal, 0),
         formatNumber(mealTotals.protein, 1),
         formatNumber(mealTotals.fat, 1),
@@ -268,10 +278,10 @@ export async function buildPeriodPdf({ label, days, entries, profile, targets, t
       autoTable(doc, {
         startY: cursorY,
         margin: { left: margin, right: margin },
-        head: [['Продукт', 'Граммы', 'Ккал', 'Б, г', 'Ж, г', 'У, г']],
+        head: [['Продукт', 'Кол-во', 'Ккал', 'Б, г', 'Ж, г', 'У, г']],
         body: mealEntries.map((entry) => [
           entry.foodName,
-          formatNumber(entry.grams, 1),
+          `${formatNumber(entry.grams, 1)} ${unitShort(entry.unit)}`,
           formatNumber(entry.kcal, 0),
           formatNumber(entry.protein, 1),
           formatNumber(entry.fat, 1),
@@ -279,7 +289,7 @@ export async function buildPeriodPdf({ label, days, entries, profile, targets, t
         ]),
         foot: [[
           'Итого',
-          formatNumber(mealEntries.reduce((sum, entry) => sum + entry.grams, 0), 1),
+          amountTotals(mealEntries),
           formatNumber(mealTotals.kcal, 0),
           formatNumber(mealTotals.protein, 1),
           formatNumber(mealTotals.fat, 1),

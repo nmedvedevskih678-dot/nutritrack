@@ -64,6 +64,7 @@ export function ingredientFromFood(food: Food, grams: number): RecipeIngredient 
     protein100: food.protein100,
     fat100: food.fat100,
     carbs100: food.carbs100,
+    unit: food.unit,
   }
 }
 

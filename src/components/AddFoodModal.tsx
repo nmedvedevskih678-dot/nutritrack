@@ -10,6 +10,7 @@ import { lookupBarcode } from '../lib/foodApi'
 import { STARTER_FOODS } from '../data/starterFoods'
 import { MEAL_LABELS, nutritionForGrams } from '../lib/nutrition'
 import { formatNumber, parseDecimal } from '../lib/format'
+import { per100Label, unitShort } from '../lib/units'
 import { recipeNutrition, recipeToFood } from '../lib/recipes'
 import { useQuickFoods } from '../hooks/useQuickFoods'
 import type { Food, Meal } from '../lib/types'
@@ -80,6 +81,7 @@ export default function AddFoodModal({
     fat: '',
     carbs: '',
     serving: '',
+    unit: 'g' as 'g' | 'ml',
   })
 
   const customFoods = useLiveQuery(
@@ -112,7 +114,7 @@ export default function AddFoodModal({
     setBarcodeError('')
     setScannerOpen(false)
     setCustomError('')
-    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '', unit: 'g' })
     setTimeMode('now')
     setTime(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
     setTimeOpen(false)
@@ -189,7 +191,7 @@ export default function AddFoodModal({
       return
     }
     if (!Number.isFinite(kcal) || kcal <= 0) {
-      setCustomError('Укажите калорийность на 100 г.')
+      setCustomError(`Укажите калорийность на 100 ${unitShort(custom.unit)}.`)
       return
     }
     const protein = parseDecimal(custom.protein)
@@ -209,6 +211,8 @@ export default function AddFoodModal({
       fat100: Number.isFinite(fat) ? Math.round(fat * 10) / 10 : 0,
       carbs100: Number.isFinite(carbs) ? Math.round(carbs * 10) / 10 : 0,
       servingGrams: Number.isFinite(serving) && serving > 0 ? serving : undefined,
+      servingLabel: custom.unit === 'ml' && Number.isFinite(serving) && serving > 0 ? `${serving} мл` : undefined,
+      unit: custom.unit,
       isCustom: true,
       cachedAt: new Date().toISOString(),
     }
@@ -216,7 +220,7 @@ export default function AddFoodModal({
     await addCustomFood(food)
     setSelected(food)
     setGrams(gramsForFood(food))
-    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '', unit: 'g' })
     setTab('search')
     setQuery(food.name)
   }
@@ -246,7 +250,7 @@ export default function AddFoodModal({
               </div>
               <div className="selected-grams">
                 <label className="field">
-                  <span className="field-label">Порция, г</span>
+                  <span className="field-label">Порция, {unitShort(selected.unit)}</span>
                   <input
                     type="number"
                     min="1"
@@ -258,10 +262,10 @@ export default function AddFoodModal({
                   />
                 </label>
                 <div className="portion-presets">
-                  <button type="button" onClick={() => setGrams('100')}>100 г</button>
+                  <button type="button" onClick={() => setGrams('100')}>100 {unitShort(selected.unit)}</button>
                   {selected.servingGrams && (
                     <button type="button" onClick={() => setGrams(String(selected.servingGrams))}>
-                      {selected.servingLabel ? selected.servingLabel.replace(/^1 порция · /, 'порция · ') : `порция ${formatNumber(selected.servingGrams ?? 0, 1)} г`}
+                      {selected.servingLabel ? selected.servingLabel.replace(/^1 порция · /, 'порция · ') : `порция ${formatNumber(selected.servingGrams ?? 0, 1)} ${unitShort(selected.unit)}`}
                     </button>
                   )}
                   {selected.servingGrams && (
@@ -287,7 +291,7 @@ export default function AddFoodModal({
               </div>
             </div>
             <div className="per-100">
-              На 100 г: {formatNumber(selected.kcal100, 1)} ккал · Б {formatNumber(selected.protein100, 1)} г · Ж{' '}
+              На {per100Label(selected.unit)}: {formatNumber(selected.kcal100, 1)} ккал · Б {formatNumber(selected.protein100, 1)} г · Ж{' '}
               {formatNumber(selected.fat100, 1)} г · У {formatNumber(selected.carbs100, 1)} г
             </div>
             <div className="meal-time">
@@ -579,7 +583,7 @@ export default function AddFoodModal({
                 </div>
                 <div className="field-grid four">
                   <label className="field">
-                    <span className="field-label">Ккал / 100 г *</span>
+                    <span className="field-label">Ккал / 100 {unitShort(custom.unit)} *</span>
                     <input
                       type="number"
                       min="0"
@@ -619,9 +623,19 @@ export default function AddFoodModal({
                     />
                   </label>
                 </div>
-                <div className="field-grid two">
+                <div className="field-grid three">
                   <label className="field">
-                    <span className="field-label">Порция, г</span>
+                    <span className="field-label">Единица</span>
+                    <select
+                      value={custom.unit}
+                      onChange={(event) => setCustom({ ...custom, unit: event.target.value === 'ml' ? 'ml' : 'g' })}
+                    >
+                      <option value="g">граммы (г)</option>
+                      <option value="ml">миллилитры (мл)</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Порция, {unitShort(custom.unit)}</span>
                     <input
                       type="number"
                       min="0"

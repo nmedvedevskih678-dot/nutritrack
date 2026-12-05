@@ -1,6 +1,7 @@
 import type { Entry } from './types'
 import { MEAL_LABELS } from './nutrition'
 import { formatNumber } from './format'
+import { unitShort } from './units'
 
 function escapeCell(value: string): string {
   if (/[;"\n]/.test(value)) return `"${value.replace(/"/g, '""')}"`
@@ -8,7 +9,7 @@ function escapeCell(value: string): string {
 }
 
 export function entriesToCsv(entries: Entry[]): string {
-  const header = ['Дата', 'Время', 'Приём', 'Продукт', 'Граммы', 'Ккал', 'Белки, г', 'Жиры, г', 'Углеводы, г']
+  const header = ['Дата', 'Время', 'Приём', 'Продукт', 'Количество', 'Ед.', 'Ккал', 'Белки, г', 'Жиры, г', 'Углеводы, г']
   const rows = [...entries]
     .sort((a, b) => (a.date + (a.time ?? a.createdAt.slice(11, 16))).localeCompare(b.date + (b.time ?? b.createdAt.slice(11, 16))))
     .map((entry) => [
@@ -17,6 +18,7 @@ export function entriesToCsv(entries: Entry[]): string {
       MEAL_LABELS[entry.meal],
       entry.foodName,
       formatNumber(entry.grams, 1),
+      unitShort(entry.unit),
       formatNumber(entry.kcal, 1),
       formatNumber(entry.protein, 1),
       formatNumber(entry.fat, 1),

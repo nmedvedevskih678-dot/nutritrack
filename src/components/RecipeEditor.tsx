@@ -5,6 +5,7 @@ import { useFoodSearch } from '../hooks/useFoodSearch'
 import { createId } from '../lib/db'
 import { emptyRecipe, ingredientFromFood, recipeComplete, recipeNutrition } from '../lib/recipes'
 import { formatNumber, parseDecimal } from '../lib/format'
+import { unitShort } from '../lib/units'
 import type { Food, Recipe } from '../lib/types'
 
 interface RecipeEditorProps {
@@ -163,7 +164,7 @@ export default function RecipeEditor({ open, recipe, onClose, onSave, onToast }:
               <div className="ingredient-main">
                 <strong>{ingredient.foodName}</strong>
                 <small>
-                  {formatNumber(ingredient.kcal100, 0)} ккал / 100 г
+                  {formatNumber(ingredient.kcal100, 0)} ккал / 100 {unitShort(ingredient.unit)}
                 </small>
               </div>
               <label className="grams-input">
@@ -175,7 +176,7 @@ export default function RecipeEditor({ open, recipe, onClose, onSave, onToast }:
                   onChange={(event) => updateGrams(index, Math.max(0, Number(event.target.value) || 0))}
                   aria-label={`Граммы ${ingredient.foodName}`}
                 />
-                <span>г</span>
+                <span>{unitShort(ingredient.unit)}</span>
               </label>
               <button type="button" className="icon-button danger-ghost" onClick={() => removeIngredient(index)} aria-label={`Удалить ${ingredient.foodName}`}>
                 <Trash2 size={15} />

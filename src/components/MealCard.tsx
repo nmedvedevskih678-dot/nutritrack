@@ -2,6 +2,7 @@ import { Apple, Cookie, MoonStar, Plus, Sunrise, Trash2, Utensils } from 'lucide
 import type { Entry, Meal } from '../lib/types'
 import { MEAL_LABELS, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import { unitShort } from '../lib/units'
 
 const MEAL_ICON = {
   breakfast: Sunrise,
@@ -71,7 +72,7 @@ export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGr
                 max="5000"
                 step="1"
                 defaultValue={formatNumber(entry.grams, 0)}
-                aria-label={`Граммы ${entry.foodName}`}
+                aria-label={`Количество ${entry.foodName}`}
                 onBlur={(event) => {
                   const value = Number(event.currentTarget.value)
                   if (Number.isFinite(value) && value > 0 && value !== entry.grams) onUpdateGrams(entry.id, value)
@@ -80,7 +81,7 @@ export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGr
                   if (event.key === 'Enter') event.currentTarget.blur()
                 }}
               />
-              <span>г</span>
+              <span>{unitShort(entry.unit)}</span>
             </label>
             <span className="meal-row-kcal">{formatNumber(entry.kcal, 0)} ккал</span>
             <button

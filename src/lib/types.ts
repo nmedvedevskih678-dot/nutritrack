@@ -57,6 +57,7 @@ export interface RecipeIngredient {
   protein100: number
   fat100: number
   carbs100: number
+  unit?: Unit
 }
 
 export interface Recipe {

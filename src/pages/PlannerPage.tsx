@@ -4,6 +4,7 @@ import DateNav from '../components/DateNav'
 import type { Meal, PlanEntry, PlanTemplate, Targets } from '../lib/types'
 import { MEAL_LABELS, MEAL_ORDER, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import { unitShort } from '../lib/units'
 import { dateKey } from '../lib/date'
 
 interface PlannerPageProps {
@@ -221,7 +222,7 @@ export default function PlannerPage({
                       <div className="plan-row-main">
                         <strong>{plan.foodName}</strong>
                         <span>
-                          {formatNumber(plan.grams, 0)} г · {formatNumber(plan.kcal, 0)} ккал · Б{' '}
+                          {formatNumber(plan.grams, 0)} {unitShort(plan.unit)} · {formatNumber(plan.kcal, 0)} ккал · Б{' '}
                           {formatNumber(plan.protein, 1)} · Ж {formatNumber(plan.fat, 1)} · У {formatNumber(plan.carbs, 1)}
                         </span>
                       </div>

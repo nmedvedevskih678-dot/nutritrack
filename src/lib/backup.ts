@@ -128,6 +128,7 @@ function sanitizeIngredient(raw: unknown): Recipe['ingredients'][number] | null 
     protein100: Math.max(0, asNumber(raw.protein100)),
     fat100: Math.max(0, asNumber(raw.fat100)),
     carbs100: Math.max(0, asNumber(raw.carbs100)),
+    unit: asUnit(raw.unit),
   }
 }
 
