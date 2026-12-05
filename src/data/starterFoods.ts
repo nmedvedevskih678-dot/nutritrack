@@ -1,4 +1,5 @@
 import type { Food } from '../lib/types'
+import { IMPORTED_FOODS } from './importedFoods'
 
 type Row = [
   name: string,
@@ -252,7 +253,7 @@ const rows: Row[] = [
   ['Пряники', 350, 5, 10, 60, ['пряники']],
 ]
 
-export const STARTER_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs, aliases, servingGrams], index) => ({
+const CURATED_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs, aliases, servingGrams], index) => ({
   id: `starter-${String(index + 1).padStart(3, '0')}`,
   name,
   source: 'starter',
@@ -267,4 +268,7 @@ export const STARTER_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs,
   cachedAt: '2026-01-01T00:00:00.000Z',
 }))
 
-export const STARTER_VERSION = 1
+// Базовая курируемая база + импортированный каталог брендов и блюд.
+export const STARTER_FOODS: Food[] = [...CURATED_FOODS, ...IMPORTED_FOODS]
+
+export const STARTER_VERSION = 2
