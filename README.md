@@ -48,21 +48,23 @@ PWA устанавливается из Safari, но приложению нуж
 
 ### Постоянные ссылки
 
-**Основной сервер — Cloudflare Workers:**
-
-**https://nutritrack.nmedvedevskih678.workers.dev**
-
-**Резервная копия — GitHub Pages:**
+**Основная ссылка — GitHub Pages (актуальная сборка):**
 
 **https://nmedvedevskih678-dot.github.io/nutritrack/**
 
-Обе версии обновляются из одного репозитория. Основная ссылка размещена на Cloudflare Workers и работает через глобальную сеть Cloudflare; GitHub Pages оставлен как резервный адрес.
+**Резервный адрес — Cloudflare Workers:**
+
+**https://nutritrack.nmedvedevskih678.workers.dev**
+
+GitHub Pages обновляется автоматически при пуше в `main`. Cloudflare Worker обновляется вручную командой `npm run deploy:worker`; если он отстаёт, используйте ссылку GitHub Pages.
 
 1. Откройте ссылку в Safari.
 2. Нажмите **Поделиться → На экран «Домой»**.
 3. Запустите NutriTrack с иконки.
 
-Обновление основного сервера:
+Обновление GitHub Pages — автоматически при пуше в `main` (workflow `.github/workflows/pages.yml`).
+
+Обновление Cloudflare Worker — вручную:
 
 ```bash
 npm run deploy:worker
