@@ -481,6 +481,7 @@ export default function AddFoodModal({
                       </span>
                       <span className="food-result-side">
                         <span className={`source-badge source-${food.source}`}>{SOURCE_LABEL[food.source]}</span>
+                        {food.unit === 'ml' && <span className="unit-badge">мл</span>}
                         <Plus size={17} />
                       </span>
                     </button>

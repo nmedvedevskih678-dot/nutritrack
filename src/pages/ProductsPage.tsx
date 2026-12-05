@@ -148,6 +148,7 @@ export default function ProductsPage({ onPick, onCreate, onScan, onToast }: Prod
               <article className="product-card" key={food.id}>
                 <div className="product-card-top">
                   <span className={`source-badge source-${food.source}`}>{SOURCE_LABEL[food.source]}</span>
+                  {food.unit === 'ml' && <span className="unit-badge">мл</span>}
                   <div className="product-card-actions">
                     <button
                       type="button"
