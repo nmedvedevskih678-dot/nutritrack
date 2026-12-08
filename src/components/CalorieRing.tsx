@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { formatNumber } from '../lib/format'
+import { useCountUp } from '../lib/useCountUp'
 
 interface CalorieRingProps {
   consumed: number
@@ -16,6 +17,7 @@ export default function CalorieRing({ consumed, target, size = 196 }: CalorieRin
   const over = consumed > target
   const offset = CIRCUMFERENCE * (1 - progress)
   const color = over ? 'var(--warning)' : 'var(--success)'
+  const counted = useCountUp(consumed, 640)
   const [drawn, setDrawn] = useState(false)
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export default function CalorieRing({ consumed, target, size = 196 }: CalorieRin
         />
       </svg>
       <div className="ring-center">
-        <span className="ring-kcal">{formatNumber(consumed, 0)}</span>
+        <span className="ring-kcal">{formatNumber(counted, 0)}</span>
         <span className="ring-unit">ккал</span>
         <span className="ring-target">из {formatNumber(target, 0)}</span>
       </div>

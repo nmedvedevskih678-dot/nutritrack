@@ -562,8 +562,8 @@ export default function App() {
             key={`${page}-${date}`}
             className="page-reveal"
             trigger="mount"
-            distance={14}
-            duration={0.38}
+            distance={10}
+            duration={0.28}
             ease="power2.out"
           >
             {pageContent}
