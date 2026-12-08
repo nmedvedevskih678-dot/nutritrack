@@ -20,8 +20,11 @@ interface SmoothScrollProps {
  */
 export default function SmoothScroll({ children }: SmoothScrollProps) {
   const lenisRef = useRef<LenisRef>(null)
+  const isTouch =
+    typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
 
   useEffect(() => {
+    if (isTouch) return
     const update = (time: number) => {
       lenisRef.current?.lenis?.raf(time * 1000)
     }
@@ -30,7 +33,9 @@ export default function SmoothScroll({ children }: SmoothScrollProps) {
     return () => {
       gsap.ticker.remove(update)
     }
-  }, [])
+  }, [isTouch])
+
+  if (isTouch) return <>{children}</>
 
   return (
     <ReactLenis
@@ -42,7 +47,8 @@ export default function SmoothScroll({ children }: SmoothScrollProps) {
         smoothWheel: true,
         syncTouch: false,
         anchors: true,
-        prevent: (node) => Boolean(node.closest('.modal, .modal-backdrop')),
+        prevent: (node) =>
+          Boolean(node.closest('.modal, .modal-backdrop, input, textarea, select')),
       }}
     >
       <ScrollTriggerSync />
