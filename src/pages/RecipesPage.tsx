@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, ChefHat, Copy, Pencil, Plus, Trash2, UtensilsCrossed } from 'lucide-react'
+import { BookOpen, ChefHat, Copy, Pencil, Plus, ShoppingBasket, Trash2, UtensilsCrossed } from 'lucide-react'
 import RecipeModal from '../components/RecipeModal'
 import { createId, db, deleteRecipe, saveRecipe } from '../lib/db'
 import { formatNumber } from '../lib/format'
 import { recipePer100, recipePerServing, recipeTotals } from '../lib/recipes'
 import { STARTER_RECIPES } from '../data/starterRecipes'
 import { unitLabel } from '../lib/units'
+import { addRecipeToShopping } from '../lib/shopping'
 import type { Recipe } from '../lib/types'
 
 interface RecipesPageProps {
@@ -48,6 +49,11 @@ export default function RecipesPage({ onPick, onToast }: RecipesPageProps) {
     }
     await saveRecipe(copy)
     onToast('Рецепт сохранён в «Мои блюда»')
+  }
+
+  const addToShopping = async (recipe: Recipe) => {
+    const count = await addRecipeToShopping(recipe)
+    onToast(count ? 'Ингредиенты добавлены в покупки' : 'В рецепте нет ингредиентов')
   }
 
   return (
@@ -113,6 +119,10 @@ export default function RecipesPage({ onPick, onToast }: RecipesPageProps) {
                   <button type="button" className="button secondary" onClick={() => onPick(recipe)}>
                     <Plus size={15} />
                     В дневник
+                  </button>
+                  <button type="button" className="button secondary" onClick={() => void addToShopping(recipe)}>
+                    <ShoppingBasket size={15} />
+                    В покупки
                   </button>
                   <button type="button" className="icon-button" onClick={() => openEdit(recipe)} aria-label={`Редактировать ${recipe.name}`}>
                     <Pencil size={15} />
@@ -210,6 +220,10 @@ export default function RecipesPage({ onPick, onToast }: RecipesPageProps) {
                   <button type="button" className="button primary" onClick={() => onPick(recipe)}>
                     <Plus size={15} />
                     В дневник
+                  </button>
+                  <button type="button" className="button secondary" onClick={() => void addToShopping(recipe)}>
+                    <ShoppingBasket size={15} />
+                    В покупки
                   </button>
                   <button type="button" className="button secondary" onClick={() => void copyFromBook(recipe)}>
                     <Copy size={15} />

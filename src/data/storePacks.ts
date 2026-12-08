@@ -1,5 +1,5 @@
 import type { Food, StoreId } from '../lib/types'
-import { inferFoodUnit, unitLabel } from '../lib/units'
+import { inferFoodUnit, inferPieceGrams, unitLabel } from '../lib/units'
 import { CORE_GROCERY_ROWS, CORE_GROCERY_STORES, type GroceryRow } from './coreGrocery'
 import { PEREKRESTOK_ICE_CREAM_ROWS, type IceCreamRow } from './perekrestokIceCream'
 
@@ -61,6 +61,7 @@ interface PackFoodOptions {
   sugar?: number
   sodium?: number
   servingLabel?: string
+  pieceGrams?: number
   stores?: StoreId[]
   aliases?: string[]
   sourceUrl?: string
@@ -79,6 +80,8 @@ function packFood(
 ): Food {
   const factor = 100 / Math.max(servingGrams, 1)
   const round1 = (value: number) => Math.round(value * 10) / 10
+  const pieceGrams = options.pieceGrams ?? inferPieceGrams(name, servingGrams)
+  const unit = pieceGrams ? 'piece' : inferFoodUnit(name, options.category)
   return {
     id: `pack-${store}-${id}`,
     name,
@@ -95,7 +98,8 @@ function packFood(
     sodium100: options.sodium !== undefined ? round1(options.sodium * factor) : undefined,
     servingGrams,
     servingLabel: options.servingLabel,
-    unit: inferFoodUnit(name, options.category),
+    unit,
+    pieceGrams,
     isCustom: false,
     cachedAt: new Date().toISOString(),
     stores: options.stores ?? [store],

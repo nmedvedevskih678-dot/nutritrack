@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import InstallCard from '../components/InstallCard'
 import {
+  db,
   exportBackup,
   getInstalledPacks,
   getReminderSettings,
@@ -26,6 +27,7 @@ import {
   type BackupData,
 } from '../lib/db'
 import { downloadBlob } from '../lib/download'
+import { csvFileName, entriesToCsv } from '../lib/csv'
 import { foodImportTemplate, importFoodsFile } from '../lib/foodImport'
 import { STORE_PACKS, PACKS } from '../data/storePacks'
 import { updateSW } from '../lib/pwa'
@@ -69,6 +71,18 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
       const data = await exportBackup()
       downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `nutritrack-backup-${data.exportedAt.slice(0, 10)}.json`)
       onToast('Резервная копия сохранена')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const exportCsv = async () => {
+    setBusy(true)
+    try {
+      const entries = await db.entries.toArray()
+      const csv = entriesToCsv(entries)
+      downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), csvFileName())
+      onToast('CSV сохранён')
     } finally {
       setBusy(false)
     }
@@ -361,6 +375,10 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
             <button type="button" className="button primary" onClick={() => void exportData()} disabled={busy}>
               <Download size={16} />
               Экспорт
+            </button>
+            <button type="button" className="button secondary" onClick={() => void exportCsv()} disabled={busy}>
+              <FileSpreadsheet size={16} />
+              CSV
             </button>
             <button type="button" className="button secondary" onClick={() => fileRef.current?.click()} disabled={busy}>
               <Upload size={16} />

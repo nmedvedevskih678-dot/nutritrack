@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sun,
   UserRound,
+  ShoppingBasket,
 } from 'lucide-react'
 import TodayPage from './pages/TodayPage'
 import PlannerPage from './pages/PlannerPage'
@@ -24,6 +25,7 @@ import CalendarPage from './pages/CalendarPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
 import RecipesPage from './pages/RecipesPage'
+import ShoppingPage from './pages/ShoppingPage'
 import ProfileSetup from './components/ProfileSetup'
 import StoreSetup from './components/StoreSetup'
 import AddFoodModal from './components/AddFoodModal'
@@ -45,12 +47,13 @@ import { recipeToFood } from './lib/recipes'
 import { addDays, dateKey } from './lib/date'
 import type { Food, Meal, PlanEntry, Profile, Recipe, Theme } from './lib/types'
 
-type Page = 'today' | 'calendar' | 'recipes' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
+type Page = 'today' | 'calendar' | 'recipes' | 'shopping' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
 
 const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'today', label: 'Сегодня', icon: CalendarDays },
   { page: 'calendar', label: 'Календарь', icon: CalendarRange },
   { page: 'recipes', label: 'Мои блюда', icon: ChefHat },
+  { page: 'shopping', label: 'Покупки', icon: ShoppingBasket },
   { page: 'planner', label: 'Планер', icon: ClipboardList },
   { page: 'products', label: 'Продукты', icon: Package },
   { page: 'report', label: 'Отчёт', icon: FileText },
@@ -58,7 +61,7 @@ const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'settings', label: 'Настройки', icon: Settings },
 ]
 
-const MOBILE_NAV = NAV.filter((item) => ['today', 'recipes', 'planner', 'products'].includes(item.page))
+const MOBILE_NAV = NAV.filter((item) => ['today', 'recipes', 'planner', 'products', 'shopping'].includes(item.page))
 
 const THEME_KEY = 'nutritrack-theme'
 const THEME_REV_KEY = 'nutritrack-theme-rev'
@@ -210,6 +213,7 @@ export default function App() {
       foodName: food.name,
       grams,
       unit: food.unit,
+      pieceGrams: food.pieceGrams,
       kcal100: food.kcal100,
       protein100: food.protein100,
       fat100: food.fat100,
@@ -235,6 +239,7 @@ export default function App() {
       foodName: food.name,
       grams,
       unit: food.unit,
+      pieceGrams: food.pieceGrams,
       kcal100: food.kcal100,
       protein100: food.protein100,
       fat100: food.fat100,
@@ -293,6 +298,7 @@ export default function App() {
         name: plan.foodName,
         source: 'custom',
         unit: plan.unit,
+        pieceGrams: plan.pieceGrams,
         kcal100: plan.kcal100,
         protein100: plan.protein100,
         fat100: plan.fat100,
@@ -433,6 +439,8 @@ export default function App() {
         return <CalendarPage date={date} target={targets.calories} onOpenDay={openDay} />
       case 'recipes':
         return <RecipesPage onPick={pickRecipe} onToast={showToast} />
+      case 'shopping':
+        return <ShoppingPage onToast={showToast} />
       case 'planner':
         return (
           <PlannerPage

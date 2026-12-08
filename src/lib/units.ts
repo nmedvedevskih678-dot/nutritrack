@@ -28,17 +28,36 @@ export function inferFoodUnit(name: string, category?: string): FoodUnit {
 }
 
 export function unitLabel(unit: FoodUnit | undefined): string {
-  return unit === 'ml' ? 'мл' : 'г'
+  if (unit === 'ml') return 'мл'
+  if (unit === 'piece') return 'шт'
+  return 'г'
 }
 
 export function amountLabel(unit: FoodUnit | undefined): string {
-  return `Порция, ${unitLabel(unit)}`
+  return unit === 'piece' ? 'Количество, шт' : `Порция, ${unitLabel(unit)}`
 }
 
 export function per100Label(unit: FoodUnit | undefined): string {
-  return `На 100 ${unitLabel(unit)}`
+  return unit === 'ml' ? 'На 100 мл' : 'На 100 г'
 }
 
 export function normalizeUnit(unit: FoodUnit | undefined, name: string, category?: string): FoodUnit {
   return unit ?? inferFoodUnit(name, category)
+}
+
+export function inferPieceGrams(name: string, servingGrams?: number): number | undefined {
+  if (!servingGrams || servingGrams <= 0) return undefined
+  if (/(яйц|яйцо|яйца)/i.test(name)) return servingGrams
+  if (/(хлеб|лаваш|батон|ломтик|тост)/i.test(name) && servingGrams <= 100) return servingGrams
+  return undefined
+}
+
+export function displayQuantity(grams: number, unit: FoodUnit | undefined, pieceGrams?: number): number {
+  if (unit === 'piece' && pieceGrams && pieceGrams > 0) return Math.round((grams / pieceGrams) * 100) / 100
+  return Math.round(grams * 100) / 100
+}
+
+export function quantityToGrams(quantity: number, unit: FoodUnit | undefined, pieceGrams?: number): number {
+  if (unit === 'piece' && pieceGrams && pieceGrams > 0) return quantity * pieceGrams
+  return quantity
 }

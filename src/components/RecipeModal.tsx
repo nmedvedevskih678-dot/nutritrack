@@ -6,7 +6,7 @@ import { useFoodSearch } from '../hooks/useFoodSearch'
 import { createId, db } from '../lib/db'
 import { formatNumber } from '../lib/format'
 import { recipePer100, recipePerServing, recipeTotals } from '../lib/recipes'
-import { per100Label, unitLabel } from '../lib/units'
+import { displayQuantity, per100Label, quantityToGrams, unitLabel } from '../lib/units'
 import type { Food, Recipe, RecipeIngredient } from '../lib/types'
 
 interface RecipeModalProps {
@@ -23,6 +23,7 @@ function ingredientFromFood(food: Food, grams = 100): RecipeIngredient {
     foodName: food.name,
     grams,
     unit: food.unit,
+    pieceGrams: food.pieceGrams,
     kcal100: food.kcal100,
     protein100: food.protein100,
     fat100: food.fat100,
@@ -194,11 +195,24 @@ export default function RecipeModal({ open, recipe, onClose, onSave }: RecipeMod
               <label className="grams-input">
                 <input
                   type="number"
-                  min="1"
+                  min={ingredient.unit === 'piece' ? '0.5' : '1'}
                   max="5000"
-                  value={ingredient.grams}
-                  onChange={(event) => updateGrams(ingredient.id, Number(event.target.value) || 0)}
-                  aria-label={`${ingredient.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${ingredient.foodName}`}
+                  step={ingredient.unit === 'piece' ? '0.5' : '1'}
+                  value={
+                    ingredient.unit === 'piece'
+                      ? displayQuantity(ingredient.grams, ingredient.unit, ingredient.pieceGrams)
+                      : ingredient.grams
+                  }
+                  onChange={(event) => {
+                    const value = Number(event.target.value) || 0
+                    updateGrams(
+                      ingredient.id,
+                      ingredient.unit === 'piece'
+                        ? quantityToGrams(value, ingredient.unit, ingredient.pieceGrams)
+                        : value,
+                    )
+                  }}
+                  aria-label={`${ingredient.unit === 'piece' ? 'Количество' : ingredient.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${ingredient.foodName}`}
                 />
                 <span>{unitLabel(ingredient.unit)}</span>
               </label>

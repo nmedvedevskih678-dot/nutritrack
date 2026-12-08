@@ -2,7 +2,7 @@ import { Apple, Cookie, Copy, MoonStar, Plus, Sunrise, Trash2, Utensils } from '
 import type { Entry, Meal } from '../lib/types'
 import { MEAL_LABELS, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
-import { unitLabel } from '../lib/units'
+import { displayQuantity, quantityToGrams, unitLabel } from '../lib/units'
 
 const MEAL_ICON = {
   breakfast: Sunrise,
@@ -78,14 +78,23 @@ export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGr
               <input
                 key={`${entry.id}-${entry.grams}`}
                 type="number"
-                min="1"
+                min={entry.unit === 'piece' ? '0.5' : '1'}
                 max="5000"
-                step="1"
-                defaultValue={formatNumber(entry.grams, 0)}
-                aria-label={`${entry.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${entry.foodName}`}
+                step={entry.unit === 'piece' ? '0.5' : '1'}
+                defaultValue={
+                  entry.unit === 'piece'
+                    ? displayQuantity(entry.grams, entry.unit, entry.pieceGrams)
+                    : formatNumber(entry.grams, 0)
+                }
+                aria-label={`${
+                  entry.unit === 'piece' ? 'Количество' : entry.unit === 'ml' ? 'Миллилитры' : 'Граммы'
+                } ${entry.foodName}`}
                 onBlur={(event) => {
                   const value = Number(event.currentTarget.value)
-                  if (Number.isFinite(value) && value > 0 && value !== entry.grams) onUpdateGrams(entry.id, value)
+                  if (Number.isFinite(value) && value > 0) {
+                    const grams = quantityToGrams(value, entry.unit, entry.pieceGrams)
+                    if (grams !== entry.grams) onUpdateGrams(entry.id, grams)
+                  }
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') event.currentTarget.blur()

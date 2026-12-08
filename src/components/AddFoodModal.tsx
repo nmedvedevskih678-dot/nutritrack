@@ -10,7 +10,7 @@ import { lookupBarcode } from '../lib/foodApi'
 import { STARTER_FOODS } from '../data/starterFoods'
 import { MEAL_LABELS, nutritionForGrams } from '../lib/nutrition'
 import { formatNumber, parseDecimal } from '../lib/format'
-import { amountLabel, inferFoodUnit, per100Label, unitLabel } from '../lib/units'
+import { amountLabel, displayQuantity, inferFoodUnit, per100Label, quantityToGrams, unitLabel } from '../lib/units'
 import type { Food, Meal } from '../lib/types'
 
 type Tab = 'search' | 'barcode' | 'custom' | 'quick'
@@ -336,10 +336,27 @@ export default function AddFoodModal({
                     min="1"
                     max="5000"
                     step="1"
-                    value={grams}
+                    value={
+                      selected?.unit === 'piece'
+                        ? displayQuantity(gramsNumber, selected.unit, selected.pieceGrams)
+                        : grams
+                    }
                     autoFocus
-                    onChange={(event) => setGrams(event.target.value)}
+                    onChange={(event) =>
+                      setGrams(
+                        String(
+                          quantityToGrams(
+                            parseDecimal(event.target.value),
+                            selectedUnit,
+                            selected?.pieceGrams,
+                          ),
+                        ),
+                      )
+                    }
                   />
+                  {selected?.unit === 'piece' && selected.pieceGrams ? (
+                    <small className="field-hint">1 шт ≈ {selected.pieceGrams} г</small>
+                  ) : null}
                 </label>
                 <div className="selected-nutrition">
                   <strong>{preview ? formatNumber(preview.kcal, 0) : '—'} ккал</strong>

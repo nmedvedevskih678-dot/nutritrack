@@ -1,5 +1,5 @@
 import type { Food } from '../lib/types'
-import { inferFoodUnit } from '../lib/units'
+import { inferFoodUnit, inferPieceGrams } from '../lib/units'
 import type { FoodSeedRow } from './foodSeedTypes'
 import { EXTRA_FOOD_ROWS_1 } from './extraFoods1'
 import { EXTRA_FOOD_ROWS_2 } from './extraFoods2'
@@ -309,20 +309,25 @@ const rows: FoodSeedRow[] = [
   ...EXTRA_FOOD_ROWS_3,
 ]
 
-export const STARTER_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs, aliases, servingGrams], index) => ({
-  id: `starter-${String(index + 1).padStart(3, '0')}`,
-  name,
-  source: 'starter',
-  sourceId: `starter-${index + 1}`,
-  kcal100: kcal,
-  protein100: protein,
-  fat100: fat,
-  carbs100: carbs,
-  servingGrams,
-  unit: inferFoodUnit(name),
-  aliases,
-  isCustom: false,
-  cachedAt: '2026-01-01T00:00:00.000Z',
-}))
+export const STARTER_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs, aliases, servingGrams], index) => {
+  const unit = inferFoodUnit(name)
+  const pieceGrams = unit === 'g' ? inferPieceGrams(name, servingGrams) : undefined
+  return {
+    id: `starter-${String(index + 1).padStart(3, '0')}`,
+    name,
+    source: 'starter',
+    sourceId: `starter-${index + 1}`,
+    kcal100: kcal,
+    protein100: protein,
+    fat100: fat,
+    carbs100: carbs,
+    servingGrams,
+    unit: pieceGrams ? 'piece' : unit,
+    pieceGrams,
+    aliases,
+    isCustom: false,
+    cachedAt: '2026-01-01T00:00:00.000Z',
+  }
+})
 
 export const STARTER_VERSION = 5

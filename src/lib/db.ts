@@ -8,6 +8,7 @@ import type {
   Profile,
   Recipe,
   ReminderSettings,
+  ShoppingItem,
   StoreId,
   Theme,
   WaterEntry,
@@ -29,6 +30,7 @@ class NutriTrackDatabase extends Dexie {
   recipes!: Table<Recipe, string>
   water!: Table<WaterEntry, string>
   dayLogs!: Table<DayLog, string>
+  shopping!: Table<ShoppingItem, string>
 
   constructor() {
     super('nutritrack')
@@ -50,6 +52,18 @@ class NutriTrackDatabase extends Dexie {
       recipes: 'id, name, createdAt',
       water: 'id, date, createdAt',
       dayLogs: 'date',
+    })
+    this.version(3).stores({
+      foods: 'id, name, barcode, source, cachedAt, packId, isFavorite, lastUsedAt',
+      entries: 'id, date, meal, foodId, recipeId, createdAt',
+      plans: 'id, date, meal, createdAt',
+      weights: 'id, date',
+      profile: 'id',
+      meta: 'key',
+      recipes: 'id, name, createdAt',
+      water: 'id, date, createdAt',
+      dayLogs: 'date',
+      shopping: 'id, name, checked, createdAt',
     })
   }
 }

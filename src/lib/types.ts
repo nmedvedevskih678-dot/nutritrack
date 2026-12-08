@@ -4,7 +4,7 @@ export type GoalType = 'lose' | 'maintain' | 'gain'
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export type FoodSource = 'starter' | 'off' | 'custom' | 'pack'
 export type StoreId = 'perekrestok' | 'vkusno' | 'lavka' | 'samokat' | 'dixy'
-export type FoodUnit = 'g' | 'ml'
+export type FoodUnit = 'g' | 'ml' | 'piece'
 export type Theme = 'dark' | 'light'
 
 export interface Profile {
@@ -42,6 +42,7 @@ export interface Food {
   servingGrams?: number
   servingLabel?: string
   unit?: FoodUnit
+  pieceGrams?: number
   isCustom: boolean
   aliases?: string[]
   cachedAt: string
@@ -68,6 +69,7 @@ export interface Entry {
   foodName: string
   grams: number
   unit?: FoodUnit
+  pieceGrams?: number
   kcal100: number
   protein100: number
   fat100: number
@@ -96,6 +98,7 @@ export interface PlanEntry {
   foodName: string
   grams: number
   unit?: FoodUnit
+  pieceGrams?: number
   kcal100: number
   protein100: number
   fat100: number
@@ -156,6 +159,7 @@ export interface RecipeIngredient {
   foodName: string
   grams: number
   unit?: FoodUnit
+  pieceGrams?: number
   kcal100: number
   protein100: number
   fat100: number
@@ -176,6 +180,16 @@ export interface Recipe {
   isStarter?: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface ShoppingItem {
+  id: string
+  name: string
+  quantity: number
+  unit: FoodUnit
+  checked: boolean
+  source?: string
+  createdAt: string
 }
 
 export interface WaterEntry {

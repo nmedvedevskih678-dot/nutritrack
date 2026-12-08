@@ -3,7 +3,7 @@ import DateNav from '../components/DateNav'
 import type { Meal, PlanEntry, Targets } from '../lib/types'
 import { MEAL_LABELS, MEAL_ORDER, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
-import { unitLabel } from '../lib/units'
+import { displayQuantity, quantityToGrams, unitLabel } from '../lib/units'
 
 interface PlannerPageProps {
   date: string
@@ -136,14 +136,15 @@ export default function PlannerPage({
                       <input
                         key={`${plan.id}-${plan.grams}`}
                         type="number"
-                        min="1"
+                        min={plan.unit === 'piece' ? '0.5' : '1'}
                         max="5000"
-                        step="1"
-                        defaultValue={formatNumber(plan.grams, 0)}
-                        aria-label={`${plan.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${plan.foodName}`}
+                        step={plan.unit === 'piece' ? '0.5' : '1'}
+                        defaultValue={plan.unit === 'piece' ? displayQuantity(plan.grams, plan.unit, plan.pieceGrams) : formatNumber(plan.grams, 0)}
+                        aria-label={`${plan.unit === 'piece' ? 'Количество' : plan.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${plan.foodName}`}
                         onBlur={(event) => {
-                          const value = Number(event.currentTarget.value)
-                          if (Number.isFinite(value) && value > 0 && value !== plan.grams) onUpdateGrams(plan.id, value)
+                          const quantity = Number(event.currentTarget.value)
+                          const grams = quantityToGrams(quantity, plan.unit, plan.pieceGrams)
+                          if (Number.isFinite(grams) && grams > 0 && grams !== plan.grams) onUpdateGrams(plan.id, grams)
                         }}
                         onKeyDown={(event) => {
                           if (event.key === 'Enter') event.currentTarget.blur()
