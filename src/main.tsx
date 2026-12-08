@@ -5,11 +5,14 @@ import './lib/pwa'
 import './index.css'
 import App from './App.tsx'
 import ErrorBoundary from './components/ErrorBoundary.tsx'
+import SmoothScroll from './components/SmoothScroll.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <SmoothScroll>
+        <App />
+      </SmoothScroll>
     </ErrorBoundary>
   </StrictMode>,
 )

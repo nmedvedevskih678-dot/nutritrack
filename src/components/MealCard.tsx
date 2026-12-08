@@ -1,7 +1,8 @@
-import { Apple, Cookie, MoonStar, Plus, Sunrise, Trash2, Utensils } from 'lucide-react'
+import { Apple, Cookie, Copy, MoonStar, Plus, Sunrise, Trash2, Utensils } from 'lucide-react'
 import type { Entry, Meal } from '../lib/types'
 import { MEAL_LABELS, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import { unitLabel } from '../lib/units'
 
 const MEAL_ICON = {
   breakfast: Sunrise,
@@ -17,11 +18,12 @@ interface MealCardProps {
   onAdd: () => void
   onUpdateGrams: (id: string, grams: number) => void
   onDelete: (id: string) => void
+  onCopyMeal: () => void
 }
 
 const entryTime = (entry: Entry) => entry.time || entry.createdAt.slice(11, 16)
 
-export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGrams, onDelete }: MealCardProps) {
+export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGrams, onDelete, onCopyMeal }: MealCardProps) {
   const Icon = MEAL_ICON[meal] ?? Apple
   const totals = totalsFor(entries)
   const share = dayKcal > 0 ? Math.round((totals.kcal / dayKcal) * 100) : 0
@@ -46,6 +48,15 @@ export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGr
             {share}%
           </span>
         )}
+        <button
+          type="button"
+          className="icon-button copy-meal"
+          onClick={onCopyMeal}
+          aria-label={`Скопировать ${MEAL_LABELS[meal]} из вчера`}
+          title="Скопировать из вчера"
+        >
+          <Copy size={15} />
+        </button>
         <button type="button" className="icon-button add-meal" onClick={onAdd} aria-label={`Добавить в ${MEAL_LABELS[meal]}`}>
           <Plus size={18} />
         </button>
@@ -71,7 +82,7 @@ export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGr
                 max="5000"
                 step="1"
                 defaultValue={formatNumber(entry.grams, 0)}
-                aria-label={`Граммы ${entry.foodName}`}
+                aria-label={`${entry.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${entry.foodName}`}
                 onBlur={(event) => {
                   const value = Number(event.currentTarget.value)
                   if (Number.isFinite(value) && value > 0 && value !== entry.grams) onUpdateGrams(entry.id, value)
@@ -80,7 +91,7 @@ export default function MealCard({ meal, entries, dayKcal = 0, onAdd, onUpdateGr
                   if (event.key === 'Enter') event.currentTarget.blur()
                 }}
               />
-              <span>г</span>
+              <span>{unitLabel(entry.unit)}</span>
             </label>
             <span className="meal-row-kcal">{formatNumber(entry.kcal, 0)} ккал</span>
             <button

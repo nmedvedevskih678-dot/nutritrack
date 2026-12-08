@@ -10,4 +10,7 @@ Thumbs.db
 .idea/
 .vscode/
 release/
+releases/
+*.jks
+android/keystore.properties
 

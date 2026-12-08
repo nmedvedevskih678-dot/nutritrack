@@ -61,7 +61,7 @@ html {
   min-width: 320px;
   height: 100%;
   background: var(--bg);
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -194,18 +194,23 @@ a {
   flex-direction: column;
   gap: 22px;
   padding-top: 8px;
-  animation: page-in 0.28s ease both;
+  animation: none;
 }
 
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.page-reveal {
+  width: 100%;
+}
+
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
 }
 
 .eyebrow {
@@ -5312,4 +5317,1005 @@ textarea:focus {
 
 .error-card .button {
   width: 100%;
+}
+
+/* ===== Nutrition v1.1: stores, recipes, water, insights ===== */
+
+.store-onboarding-card {
+  width: min(780px, 100%);
+}
+
+.store-setup-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.store-setup-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  text-align: left;
+  color: var(--text);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  transition: border-color 160ms ease, transform 160ms ease, background 160ms ease;
+}
+
+.store-setup-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+.store-setup-card.active {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.store-setup-dot,
+.settings-store-dot,
+.store-filter-dot {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.store-setup-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.store-setup-copy strong {
+  font-size: 14px;
+}
+
+.store-setup-copy small {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.store-setup-copy em {
+  color: var(--muted-2);
+  font-size: 10px;
+  font-style: normal;
+}
+
+.store-setup-check {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+
+.store-setup-card.active .store-setup-check {
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.store-setup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.store-setup-actions .button {
+  flex: 1;
+}
+
+.store-filters {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+  scrollbar-width: none;
+}
+
+.store-filters::-webkit-scrollbar {
+  display: none;
+}
+
+.store-filters button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.store-filters button.active {
+  color: var(--text);
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.product-badges,
+.product-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.store-badge {
+  padding: 3px 7px;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.favorite-button.active {
+  color: var(--warning);
+}
+
+.today-utility-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+}
+
+.water-card,
+.day-note,
+.insights-card {
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.water-card-head,
+.day-note-head,
+.insights-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.water-icon,
+.day-note-icon,
+.insights-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  color: var(--success);
+  background: var(--success-soft);
+  border-radius: 12px;
+}
+
+.water-card-head h2,
+.day-note-head h2,
+.insights-head h2 {
+  margin-top: 2px;
+  font-size: 17px;
+}
+
+.water-card-head h2 small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.water-percent {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.water-track {
+  height: 8px;
+  margin: 14px 0 12px;
+  overflow: hidden;
+  background: var(--surface-3);
+  border-radius: 999px;
+}
+
+.water-track span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--success-strong), var(--success));
+  border-radius: inherit;
+  transition: width 260ms ease;
+}
+
+.water-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.water-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 9px;
+  color: var(--text);
+  font-size: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.water-custom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 3px 2px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.water-custom input {
+  width: 62px;
+  padding: 4px 0;
+  color: var(--text);
+  font-size: 11px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.water-custom button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--success);
+  background: var(--success-soft);
+  border: 0;
+  border-radius: 50%;
+}
+
+.water-undo {
+  margin-left: auto;
+}
+
+.day-note-head .day-note-status {
+  margin-left: auto;
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.day-note textarea {
+  width: 100%;
+  min-height: 108px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: var(--text);
+  line-height: 1.5;
+  resize: vertical;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  outline: none;
+}
+
+.day-note textarea:focus {
+  border-color: var(--success);
+}
+
+.day-note-count {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted-2);
+  font-size: 10px;
+  text-align: right;
+}
+
+.micro-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.today-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.copy-meal {
+  opacity: 0.7;
+}
+
+.copy-meal:hover {
+  opacity: 1;
+}
+
+.insights-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.insights-grid > div {
+  padding: 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.insights-grid span,
+.insights-grid small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.insights-grid strong {
+  display: block;
+  margin: 2px 0;
+  font-size: 18px;
+}
+
+.recipe-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.recipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.recipe-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recipe-card-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--success);
+  background: var(--success-soft);
+  border-radius: 12px;
+}
+
+.recipe-card-count {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.recipe-card h2 {
+  font-size: 19px;
+}
+
+.recipe-card > p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.recipe-card-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.recipe-card-stats > div {
+  padding: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.recipe-card-stats span,
+.recipe-card-stats small {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.recipe-card-stats strong {
+  display: block;
+  margin: 2px 0;
+  font-size: 16px;
+}
+
+.recipe-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.recipe-card-foot .button {
+  flex: 1;
+}
+
+.recipe-card-total {
+  color: var(--muted-2);
+  font-size: 10px;
+  text-align: right;
+}
+
+.recipe-ingredients-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 16px 0 8px;
+}
+
+.recipe-ingredients-head h3 {
+  margin-top: 2px;
+  font-size: 16px;
+}
+
+.recipe-ingredients-head > span {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.recipe-ingredient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recipe-ingredient-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.recipe-ingredient-row strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipe-search {
+  margin-top: 12px;
+}
+
+.recipe-search-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 190px;
+  margin-top: 6px;
+  overflow-y: auto;
+}
+
+.recipe-add-food {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.recipe-add-food span {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.recipe-add-food strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recipe-add-food small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.recipe-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.recipe-summary > div {
+  padding: 10px;
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
+  border-radius: 10px;
+}
+
+.recipe-summary span {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.recipe-summary strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 14px;
+}
+
+.recipe-per-serving {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.recipe-per-serving span,
+.recipe-per-serving small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.recipe-per-serving strong {
+  font-size: 15px;
+}
+
+.quick-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.quick-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.settings-store-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settings-store {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--text);
+  text-align: left;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.settings-store.active {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+
+.settings-store-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.settings-store-copy strong {
+  font-size: 13px;
+}
+
+.settings-store-copy small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.settings-store-state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--success);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.profile-goal-fields {
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.weight-trend {
+  margin: 14px 0;
+  padding: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.weight-trend svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.weight-trend-grid {
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.weight-trend-target {
+  stroke: var(--warning);
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.weight-trend-line {
+  fill: none;
+  stroke: var(--success);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+}
+
+.weight-trend-dot {
+  fill: var(--surface);
+  stroke: var(--success);
+  stroke-width: 2;
+}
+
+.weight-trend-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--muted-2);
+  font-size: 10px;
+}
+
+.weight-trend-note {
+  margin-top: 6px;
+  color: var(--success);
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .today-utility-grid,
+  .recipe-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .store-setup-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .insights-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .recipe-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .recipe-card-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .today-head-actions {
+    width: 100%;
+  }
+
+  .today-head-actions .button {
+    flex: 1;
+  }
+
+  .store-setup-actions {
+    flex-direction: column;
+  }
+
+  .water-actions {
+    gap: 5px;
+  }
+}
+
+/* Pack products use a calm retail badge instead of the OFF/custom colors. */
+.source-pack {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-2));
+  color: var(--accent-strong, var(--accent));
+}
+
+/* Recipe form: keep the calorie card on its own full-width row, not squeezed
+   into the third column where it collides with the serving fields. */
+.recipe-form > .field-grid.three {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.recipe-form .recipe-per-serving {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 2px 14px;
+  min-height: 54px;
+  padding: 10px 14px;
+}
+
+.recipe-form .recipe-per-serving span {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.recipe-form .recipe-per-serving strong {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+}
+
+.recipe-form .recipe-per-serving small {
+  grid-column: 3;
+  grid-row: 1;
+  text-align: right;
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switch-row input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.reminder-time {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.reminder-time .field {
+  min-width: 140px;
+}
+
+@media (max-width: 560px) {
+  .reminder-time {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .reminder-time .button {
+    width: 100%;
+  }
+
+  .recipe-form > .field-grid.three {
+    grid-template-columns: 1fr;
+  }
+
+  .recipe-form .recipe-per-serving {
+    display: flex;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .recipe-form .recipe-per-serving small {
+    text-align: left;
+  }
+}
+
+/* Recipe book and saved recipes */
+.recipes-page {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.recipe-block {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.recipe-block-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.recipe-block-head h2 {
+  margin: 4px 0 0;
+  font-size: clamp(24px, 3vw, 36px);
+  letter-spacing: -0.035em;
+}
+
+.recipe-block-head p {
+  max-width: 620px;
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.recipe-block-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.recipe-book {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.recipe-book .recipe-card {
+  border-color: color-mix(in srgb, var(--accent) 14%, var(--border));
+}
+
+.recipe-details {
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.recipe-details summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 650;
+  list-style: none;
+}
+
+.recipe-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.recipe-details summary::after {
+  content: '+';
+  float: right;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.recipe-details[open] summary::after {
+  content: '−';
+}
+
+.recipe-details ul,
+.recipe-details ol {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.recipe-details ul {
+  list-style: none;
+}
+
+.recipe-details ol {
+  padding-left: 18px;
+}
+
+.recipe-details li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recipe-details ol li {
+  display: list-item;
+}
+
+.recipe-details strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.recipe-book-card .recipe-card-foot .button {
+  flex: 1;
+}
+
+@media (max-width: 760px) {
+  .recipe-block-head {
+    align-items: flex-start;
+  }
+
+  .recipe-block-count {
+    min-width: 38px;
+    height: 38px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 560px) {
+  .recipe-block-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .recipe-block-head p {
+    font-size: 12px;
+  }
+
+  .recipe-book-card .recipe-card-foot {
+    flex-wrap: wrap;
+  }
 }

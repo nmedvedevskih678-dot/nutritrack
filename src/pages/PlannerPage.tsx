@@ -3,6 +3,7 @@ import DateNav from '../components/DateNav'
 import type { Meal, PlanEntry, Targets } from '../lib/types'
 import { MEAL_LABELS, MEAL_ORDER, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
+import { unitLabel } from '../lib/units'
 
 interface PlannerPageProps {
   date: string
@@ -13,6 +14,7 @@ interface PlannerPageProps {
   onAdd: (meal: Meal) => void
   onToggle: (id: string, done: boolean) => void
   onDelete: (id: string) => void
+  onUpdateGrams: (id: string, grams: number) => void
   onToDiary: (plan: PlanEntry) => void
 }
 
@@ -25,6 +27,7 @@ export default function PlannerPage({
   onAdd,
   onToggle,
   onDelete,
+  onUpdateGrams,
   onToDiary,
 }: PlannerPageProps) {
   const totals = totalsFor(plans)
@@ -125,10 +128,29 @@ export default function PlannerPage({
                     <div className="plan-row-main">
                       <strong>{plan.foodName}</strong>
                       <span>
-                        {formatNumber(plan.grams, 0)} г · {formatNumber(plan.kcal, 0)} ккал · Б{' '}
-                        {formatNumber(plan.protein, 1)} · Ж {formatNumber(plan.fat, 1)} · У {formatNumber(plan.carbs, 1)}
+                        {formatNumber(plan.kcal, 0)} ккал · Б {formatNumber(plan.protein, 1)} · Ж{' '}
+                        {formatNumber(plan.fat, 1)} · У {formatNumber(plan.carbs, 1)}
                       </span>
                     </div>
+                    <label className="grams-input">
+                      <input
+                        key={`${plan.id}-${plan.grams}`}
+                        type="number"
+                        min="1"
+                        max="5000"
+                        step="1"
+                        defaultValue={formatNumber(plan.grams, 0)}
+                        aria-label={`${plan.unit === 'ml' ? 'Миллилитры' : 'Граммы'} ${plan.foodName}`}
+                        onBlur={(event) => {
+                          const value = Number(event.currentTarget.value)
+                          if (Number.isFinite(value) && value > 0 && value !== plan.grams) onUpdateGrams(plan.id, value)
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') event.currentTarget.blur()
+                        }}
+                      />
+                      <span>{unitLabel(plan.unit)}</span>
+                    </label>
                     <div className="plan-row-actions">
                       <button type="button" className="mini-action" onClick={() => onToDiary(plan)}>
                         В дневник

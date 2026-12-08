@@ -1,10 +1,35 @@
-import { useRef, useState, type ChangeEvent } from 'react'
-import { Database, Download, HardDrive, Moon, RefreshCw, RotateCcw, ShieldCheck, Sun, Upload } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import {
+  Bell,
+  Check,
+  Database,
+  Download,
+  FileSpreadsheet,
+  HardDrive,
+  Moon,
+  RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Store,
+  Sun,
+  Upload,
+} from 'lucide-react'
 import InstallCard from '../components/InstallCard'
-import { exportBackup, importBackup, resetEverything, type BackupData } from '../lib/db'
+import {
+  exportBackup,
+  getInstalledPacks,
+  getReminderSettings,
+  importBackup,
+  resetEverything,
+  saveReminderSettings,
+  setInstalledPacks,
+  type BackupData,
+} from '../lib/db'
 import { downloadBlob } from '../lib/download'
+import { foodImportTemplate, importFoodsFile } from '../lib/foodImport'
+import { STORE_PACKS, PACKS } from '../data/storePacks'
 import { updateSW } from '../lib/pwa'
-import type { Theme } from '../lib/types'
+import type { ReminderSettings, StoreId, Theme } from '../lib/types'
 
 interface SettingsPageProps {
   theme: Theme
@@ -14,7 +39,29 @@ interface SettingsPageProps {
 
 export default function SettingsPage({ theme, onChangeTheme, onToast }: SettingsPageProps) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const foodFileRef = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [installed, setInstalled] = useState<StoreId[]>([])
+  const [reminder, setReminder] = useState<ReminderSettings>({ enabled: false, time: '20:00' })
+
+  useEffect(() => {
+    void getInstalledPacks().then(setInstalled)
+    void getReminderSettings().then(setReminder)
+  }, [])
+
+  const updateReminder = async (next: ReminderSettings) => {
+    setReminder(next)
+    await saveReminderSettings(next)
+  }
+
+  const requestReminderPermission = async () => {
+    if (!('Notification' in window)) {
+      onToast('Браузер не поддерживает уведомления')
+      return
+    }
+    const permission = await Notification.requestPermission()
+    onToast(permission === 'granted' ? 'Уведомления разрешены' : 'Уведомления не разрешены')
+  }
 
   const exportData = async () => {
     setBusy(true)
@@ -98,6 +145,41 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
     }
   }
 
+  const toggleStore = async (store: StoreId) => {
+    const next = installed.includes(store) ? installed.filter((item) => item !== store) : [...installed, store]
+    setInstalled(next)
+    setBusy(true)
+    try {
+      await setInstalledPacks(next)
+      onToast(installed.includes(store) ? 'Магазин скрыт' : 'Магазин добавлен')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const importFoods = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setBusy(true)
+    try {
+      const result = await importFoodsFile(file)
+      onToast(`Добавлено ${result.added}, обновлено ${result.updated}, пропущено ${result.skipped}`)
+    } catch {
+      onToast('Не удалось прочитать файл продуктов')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const downloadTemplate = () => {
+    downloadBlob(
+      new Blob([foodImportTemplate()], { type: 'text/csv;charset=utf-8' }),
+      'nutritrack-products-template.csv',
+    )
+    onToast('Шаблон импорта сохранён')
+  }
+
   return (
     <div className="page settings-page">
       <section className="settings-hero">
@@ -131,6 +213,108 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
               <strong>Светлая</strong>
               <span>Для дневного света</span>
             </button>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Дисциплина</span>
+              <h2>Напоминания</h2>
+            </div>
+            <Bell size={18} />
+          </div>
+          <p className="panel-text">
+            Одно напоминание в день, чтобы записать питание. Пока работает только при открытом приложении — браузеры
+            ограничивают фоновые уведомления без push-сервера.
+          </p>
+          <label className="switch-row">
+            <input
+              type="checkbox"
+              checked={reminder.enabled}
+              onChange={(event) => void updateReminder({ ...reminder, enabled: event.target.checked })}
+            />
+            <span>Напоминать вести дневник</span>
+          </label>
+          <div className="reminder-time">
+            <label className="field">
+              <span className="field-label">Время</span>
+              <input
+                type="time"
+                value={reminder.time}
+                onChange={(event) => void updateReminder({ ...reminder, time: event.target.value || '20:00' })}
+              />
+            </label>
+            <button type="button" className="button secondary" onClick={() => void requestReminderPermission()}>
+              <Bell size={16} />
+              Разрешить уведомления
+            </button>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Каталог</span>
+              <h2>Магазины</h2>
+            </div>
+            <Store size={18} />
+          </div>
+          <p className="panel-text">
+            Подключайте только те магазины, где вы покупаете. Продукты выбранных магазинов появятся в поиске и
+            фильтрах. Отключение скрывает их, но не ломает записи дневника.
+          </p>
+          <div className="settings-store-list">
+            {STORE_PACKS.map((store) => {
+              const active = installed.includes(store.id)
+              return (
+                <button
+                  key={store.id}
+                  type="button"
+                  className={`settings-store ${active ? 'active' : ''}`}
+                  onClick={() => void toggleStore(store.id)}
+                  disabled={busy}
+                >
+                  <span className="settings-store-dot" style={{ background: store.accent }} />
+                  <span className="settings-store-copy">
+                    <strong>{store.name}</strong>
+                    <small>{PACKS[store.id].length} позиций</small>
+                  </span>
+                  <span className="settings-store-state">{active ? <Check size={16} /> : 'Добавить'}</span>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Каталог</span>
+              <h2>Импорт продуктов</h2>
+            </div>
+            <FileSpreadsheet size={18} />
+          </div>
+          <p className="panel-text">
+            Загрузите CSV или JSON с колонками: название, бренд, штрихкод, категория, КБЖУ на 100 г,
+            клетчатка, сахар, натрий и порция. Дубликаты обновляются по штрихкоду или названию.
+          </p>
+          <div className="button-row">
+            <button type="button" className="button primary" onClick={() => foodFileRef.current?.click()} disabled={busy}>
+              <Upload size={16} />
+              Импорт CSV/JSON
+            </button>
+            <button type="button" className="button secondary" onClick={downloadTemplate}>
+              <Download size={16} />
+              Шаблон CSV
+            </button>
+            <input
+              ref={foodFileRef}
+              type="file"
+              accept=".csv,.json,text/csv,application/json"
+              hidden
+              onChange={(event) => void importFoods(event)}
+            />
           </div>
         </section>
 

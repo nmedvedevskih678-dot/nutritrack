@@ -10,6 +10,7 @@ import {
 import { formatShortDate } from '../lib/date'
 import { formatNumber, parseDecimal } from '../lib/format'
 import NumberField from '../components/NumberField'
+import WeightTrend from '../components/WeightTrend'
 
 interface ProfilePageProps {
   profile: Profile
@@ -194,6 +195,46 @@ export default function ProfilePage({
             </div>
           </div>
 
+          <div className="profile-goal-fields">
+            <span className="eyebrow">Дополнительно</span>
+            <div className="field-grid three">
+              <label className="field">
+                <span className="field-label">Цель по весу, кг</span>
+                <input
+                  type="number"
+                  min="35"
+                  max="250"
+                  step="0.1"
+                  placeholder="Не задана"
+                  value={draft.targetWeightKg ?? ''}
+                  onChange={(event) => {
+                    const value = parseDecimal(event.target.value)
+                    update('targetWeightKg', Number.isFinite(value) ? value : null)
+                  }}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">Дата цели</span>
+                <input
+                  type="date"
+                  value={draft.targetDate ?? ''}
+                  onChange={(event) => update('targetDate', event.target.value || null)}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">Вода в день, мл</span>
+                <input
+                  type="number"
+                  min="500"
+                  max="5000"
+                  step="100"
+                  value={draft.waterGoalMl ?? 2000}
+                  onChange={(event) => update('waterGoalMl', Number(event.target.value) || 2000)}
+                />
+              </label>
+            </div>
+          </div>
+
           <button type="button" className="button primary" onClick={() => void save()} disabled={busy}>
             <Save size={16} />
             {busy ? 'Сохраняем…' : 'Сохранить профиль'}
@@ -229,6 +270,12 @@ export default function ProfilePage({
               Записать
             </button>
           </div>
+
+          <WeightTrend
+            weights={weights}
+            targetWeightKg={draft.targetWeightKg}
+            targetDate={draft.targetDate}
+          />
 
           <div className="weight-list">
             {[...weights]

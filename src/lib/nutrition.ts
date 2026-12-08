@@ -74,25 +74,38 @@ export function calculateTargets(profile: Profile): Targets {
   return { calories, protein, fat, carbs, bmr: Math.round(bmr), tdee: Math.round(tdee) }
 }
 
-export function nutritionForGrams(food: Pick<Food, 'kcal100' | 'protein100' | 'fat100' | 'carbs100'>, grams: number) {
+export function nutritionForGrams(
+  food: Pick<Food, 'kcal100' | 'protein100' | 'fat100' | 'carbs100'> &
+    Partial<Pick<Food, 'fiber100' | 'sugar100' | 'sodium100'>>,
+  grams: number,
+) {
   const factor = Math.max(0, grams) / 100
   return {
     kcal: round(food.kcal100 * factor, 1),
     protein: round(food.protein100 * factor, 1),
     fat: round(food.fat100 * factor, 1),
     carbs: round(food.carbs100 * factor, 1),
+    fiber: round((food.fiber100 ?? 0) * factor, 1),
+    sugar: round((food.sugar100 ?? 0) * factor, 1),
+    sodium: round((food.sodium100 ?? 0) * factor, 1),
   }
 }
 
-export function totalsFor(entries: Pick<Entry, 'kcal' | 'protein' | 'fat' | 'carbs'>[]): Totals {
-  return entries.reduce(
+export function totalsFor(
+  entries: (Pick<Entry, 'kcal' | 'protein' | 'fat' | 'carbs'> &
+    Partial<Pick<Entry, 'fiber' | 'sugar' | 'sodium'>>)[],
+): Totals {
+  return entries.reduce<Totals>(
     (totals, entry) => ({
       kcal: round(totals.kcal + entry.kcal, 1),
       protein: round(totals.protein + entry.protein, 1),
       fat: round(totals.fat + entry.fat, 1),
       carbs: round(totals.carbs + entry.carbs, 1),
+      fiber: round(totals.fiber + (entry.fiber ?? 0), 1),
+      sugar: round(totals.sugar + (entry.sugar ?? 0), 1),
+      sodium: round(totals.sodium + (entry.sodium ?? 0), 1),
     }),
-    { kcal: 0, protein: 0, fat: 0, carbs: 0 },
+    { kcal: 0, protein: 0, fat: 0, carbs: 0, fiber: 0, sugar: 0, sodium: 0 },
   )
 }
 

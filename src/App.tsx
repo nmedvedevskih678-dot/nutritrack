@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CalendarRange,
   Check,
+  ChefHat,
   ClipboardList,
   FileText,
   Leaf,
@@ -22,18 +23,34 @@ import ReportPage from './pages/ReportPage'
 import CalendarPage from './pages/CalendarPage'
 import ProfilePage from './pages/ProfilePage'
 import SettingsPage from './pages/SettingsPage'
+import RecipesPage from './pages/RecipesPage'
 import ProfileSetup from './components/ProfileSetup'
+import StoreSetup from './components/StoreSetup'
 import AddFoodModal from './components/AddFoodModal'
-import { db, createId, defaultProfile, ensureSeeded, saveProfile, saveTheme } from './lib/db'
+import AnimatedContent from './components/AnimatedContent'
+import {
+  db,
+  createId,
+  defaultProfile,
+  ensureSeeded,
+  getReminderSettings,
+  getStoreSetupDone,
+  markStoreSetupDone,
+  recordFoodUsage,
+  saveProfile,
+  saveTheme,
+} from './lib/db'
 import { calculateTargets, nutritionForGrams } from './lib/nutrition'
-import { dateKey } from './lib/date'
-import type { Food, Meal, PlanEntry, Profile, Theme } from './lib/types'
+import { recipeToFood } from './lib/recipes'
+import { addDays, dateKey } from './lib/date'
+import type { Food, Meal, PlanEntry, Profile, Recipe, Theme } from './lib/types'
 
-type Page = 'today' | 'calendar' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
+type Page = 'today' | 'calendar' | 'recipes' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
 
 const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'today', label: 'Сегодня', icon: CalendarDays },
   { page: 'calendar', label: 'Календарь', icon: CalendarRange },
+  { page: 'recipes', label: 'Мои блюда', icon: ChefHat },
   { page: 'planner', label: 'Планер', icon: ClipboardList },
   { page: 'products', label: 'Продукты', icon: Package },
   { page: 'report', label: 'Отчёт', icon: FileText },
@@ -41,7 +58,7 @@ const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'settings', label: 'Настройки', icon: Settings },
 ]
 
-const MOBILE_NAV = NAV.filter((item) => !['calendar', 'profile', 'settings'].includes(item.page))
+const MOBILE_NAV = NAV.filter((item) => ['today', 'recipes', 'planner', 'products'].includes(item.page))
 
 const THEME_KEY = 'nutritrack-theme'
 const THEME_REV_KEY = 'nutritrack-theme-rev'
@@ -56,7 +73,7 @@ interface AddState {
   meal: Meal
   mode: 'entry' | 'plan'
   food?: Food
-  tab?: 'search' | 'barcode' | 'custom'
+  tab?: 'search' | 'barcode' | 'custom' | 'quick'
 }
 
 function mealForNow(): Meal {
@@ -77,6 +94,7 @@ export default function App() {
   const [date, setDate] = useState(() => dateKey(new Date()))
   const [theme, setTheme] = useState<Theme>(initialTheme)
   const [ready, setReady] = useState(false)
+  const [storeSetupDone, setStoreSetupDone] = useState<boolean | null>(null)
   const [toast, setToast] = useState('')
   const [addState, setAddState] = useState<AddState | null>(null)
   const toastTimer = useRef<number | null>(null)
@@ -99,6 +117,17 @@ export default function App() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (!ready || !profile) return
+    let cancelled = false
+    void getStoreSetupDone().then((done) => {
+      if (!cancelled) setStoreSetupDone(done)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [ready, profile])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -132,6 +161,36 @@ export default function App() {
     return () => window.removeEventListener('nutritrack:offline-ready', onOffline)
   }, [showToast])
 
+  useEffect(() => {
+    let cancelled = false
+
+    const checkReminder = async () => {
+      const settings = await getReminderSettings()
+      if (cancelled || !settings.enabled) return
+
+      const now = new Date()
+      const current = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+      if (current !== settings.time) return
+
+      const today = dateKey()
+      if (localStorage.getItem('nutritrack:reminder-sent') === today) return
+      localStorage.setItem('nutritrack:reminder-sent', today)
+
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification('NutriTrack', { body: 'Не забудьте записать приёмы пищи за сегодня.' })
+      } else {
+        showToast('Напоминание: запишите приёмы пищи за сегодня')
+      }
+    }
+
+    void checkReminder()
+    const timer = window.setInterval(() => void checkReminder(), 30_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [showToast])
+
   const openDay = useCallback((key: string) => {
     setDate(key)
     setPage('report')
@@ -147,15 +206,21 @@ export default function App() {
       meal,
       ...(time ? { time } : {}),
       foodId: food.id,
+      ...(food.recipeId ? { recipeId: food.recipeId } : {}),
       foodName: food.name,
       grams,
+      unit: food.unit,
       kcal100: food.kcal100,
       protein100: food.protein100,
       fat100: food.fat100,
       carbs100: food.carbs100,
+      fiber100: food.fiber100,
+      sugar100: food.sugar100,
+      sodium100: food.sodium100,
       ...nutrition,
       createdAt: new Date().toISOString(),
     })
+    await recordFoodUsage(food.id)
   }
 
   const createPlan = async (food: Food, grams: number, meal: Meal, time?: string) => {
@@ -166,16 +231,22 @@ export default function App() {
       meal,
       ...(time ? { time } : {}),
       foodId: food.id,
+      ...(food.recipeId ? { recipeId: food.recipeId } : {}),
       foodName: food.name,
       grams,
+      unit: food.unit,
       kcal100: food.kcal100,
       protein100: food.protein100,
       fat100: food.fat100,
       carbs100: food.carbs100,
+      fiber100: food.fiber100,
+      sugar100: food.sugar100,
+      sodium100: food.sodium100,
       ...nutrition,
       done: false,
       createdAt: new Date().toISOString(),
     })
+    await recordFoodUsage(food.id)
   }
 
   const handleModalAdd = async (food: Food, grams: number, time?: string) => {
@@ -193,6 +264,12 @@ export default function App() {
     const entry = await db.entries.get(id)
     if (!entry) return
     await db.entries.update(id, { grams, ...nutritionForGrams(entry, grams) })
+  }
+
+  const updatePlanGrams = async (id: string, grams: number) => {
+    const plan = await db.plans.get(id)
+    if (!plan) return
+    await db.plans.update(id, { grams, ...nutritionForGrams(plan, grams) })
   }
 
   const deleteEntry = async (id: string) => {
@@ -215,18 +292,60 @@ export default function App() {
         id: plan.foodId ?? plan.id,
         name: plan.foodName,
         source: 'custom',
+        unit: plan.unit,
         kcal100: plan.kcal100,
         protein100: plan.protein100,
         fat100: plan.fat100,
         carbs100: plan.carbs100,
+        fiber100: plan.fiber100,
+        sugar100: plan.sugar100,
+        sodium100: plan.sodium100,
         isCustom: false,
         cachedAt: new Date().toISOString(),
+        ...(plan.recipeId ? { recipeId: plan.recipeId } : {}),
       },
       plan.grams,
       plan.meal,
     )
     await db.plans.update(plan.id, { done: true })
     showToast(`${plan.foodName} — в дневнике`)
+  }
+
+  const copyDay = async () => {
+    const from = addDays(date, -1)
+    const source = await db.entries.where('date').equals(from).toArray()
+    if (!source.length) {
+      showToast('Вчера не было записей')
+      return
+    }
+    await db.entries.bulkAdd(
+      source.map((entry) => ({
+        ...entry,
+        id: createId(),
+        date,
+        createdAt: new Date().toISOString(),
+      })),
+    )
+    showToast('Вчерашний день скопирован')
+  }
+
+  const copyMeal = async (meal: Meal) => {
+    const from = addDays(date, -1)
+    const source = await db.entries.where('date').equals(from).toArray()
+    const mealEntries = source.filter((entry) => entry.meal === meal)
+    if (!mealEntries.length) {
+      showToast('Вчера в этом приёме пищи не было записей')
+      return
+    }
+    await db.entries.bulkAdd(
+      mealEntries.map((entry) => ({
+        ...entry,
+        id: createId(),
+        date,
+        createdAt: new Date().toISOString(),
+      })),
+    )
+    showToast('Приём пищи скопирован')
   }
 
   const saveUserProfile = async (next: Profile) => {
@@ -248,6 +367,10 @@ export default function App() {
   const deleteWeight = async (id: string) => {
     await db.weights.delete(id)
     showToast('Запись веса удалена')
+  }
+
+  const pickRecipe = (recipe: Recipe) => {
+    setAddState({ meal: mealForNow(), mode: 'entry', food: recipeToFood(recipe) })
   }
 
   if (!ready) {
@@ -274,6 +397,17 @@ export default function App() {
     )
   }
 
+  if (storeSetupDone === false) {
+    return (
+      <StoreSetup
+        onDone={() => {
+          void markStoreSetupDone()
+          setStoreSetupDone(true)
+        }}
+      />
+    )
+  }
+
   const pageContent = (() => {
     if (!targets) return null
     switch (page) {
@@ -291,10 +425,14 @@ export default function App() {
             onUpdateGrams={(id, grams) => void updateGrams(id, grams)}
             onDelete={(id) => void deleteEntry(id)}
             onOpenProducts={() => setPage('products')}
+            onCopyDay={() => void copyDay()}
+            onCopyMeal={(meal) => void copyMeal(meal)}
           />
         )
       case 'calendar':
         return <CalendarPage date={date} target={targets.calories} onOpenDay={openDay} />
+      case 'recipes':
+        return <RecipesPage onPick={pickRecipe} onToast={showToast} />
       case 'planner':
         return (
           <PlannerPage
@@ -306,6 +444,7 @@ export default function App() {
             onAdd={(meal) => setAddState({ meal, mode: 'plan' })}
             onToggle={(id, done) => void togglePlan(id, done)}
             onDelete={(id) => void deletePlan(id)}
+            onUpdateGrams={(id, grams) => void updatePlanGrams(id, grams)}
             onToDiary={(plan) => void planToDiary(plan)}
           />
         )
@@ -410,7 +549,18 @@ export default function App() {
           </div>
         </header>
 
-        <main>{pageContent}</main>
+        <main>
+          <AnimatedContent
+            key={`${page}-${date}`}
+            className="page-reveal"
+            trigger="mount"
+            distance={14}
+            duration={0.38}
+            ease="power2.out"
+          >
+            {pageContent}
+          </AnimatedContent>
+        </main>
 
         <nav className="bottom-nav" aria-label="Мобильная навигация">
           {MOBILE_NAV.slice(0, 2).map((item) => {

@@ -1,12 +1,15 @@
-import { Flame, Target, Utensils } from 'lucide-react'
+import { Copy, Flame, Target, Utensils } from 'lucide-react'
 import CalorieRing from '../components/CalorieRing'
 import MacroBar from '../components/MacroBar'
 import MealCard from '../components/MealCard'
 import DateNav from '../components/DateNav'
+import MonthOverview from '../components/MonthOverview'
+import WaterCard from '../components/WaterCard'
+import DayNote from '../components/DayNote'
+import InsightsCard from '../components/InsightsCard'
 import type { Entry, Meal, Profile, Targets } from '../lib/types'
 import { MEAL_ORDER, remainingCalories, totalsFor } from '../lib/nutrition'
 import { formatNumber } from '../lib/format'
-import MonthOverview from '../components/MonthOverview'
 import { useCountUp } from '../lib/useCountUp'
 
 interface TodayPageProps {
@@ -21,6 +24,8 @@ interface TodayPageProps {
   onUpdateGrams: (id: string, grams: number) => void
   onDelete: (id: string) => void
   onOpenProducts: () => void
+  onCopyDay: () => void
+  onCopyMeal: (meal: Meal) => void
 }
 
 function greeting(): string {
@@ -43,12 +48,15 @@ export default function TodayPage({
   onUpdateGrams,
   onDelete,
   onOpenProducts,
+  onCopyDay,
+  onCopyMeal,
 }: TodayPageProps) {
   const totals = totalsFor(entries)
   const remaining = remainingCalories(targets, totals)
   const percent = targets.calories > 0 ? Math.round((totals.kcal / targets.calories) * 100) : 0
   const animatedRemaining = useCountUp(remaining)
   const animatedConsumed = useCountUp(totals.kcal)
+  const hasMicro = totals.fiber > 0 || totals.sugar > 0 || totals.sodium > 0
 
   return (
     <div className="page today-page">
@@ -90,8 +98,21 @@ export default function TodayPage({
             <MacroBar label="Жиры" value={totals.fat} target={targets.fat} color="var(--fat)" />
             <MacroBar label="Углеводы" value={totals.carbs} target={targets.carbs} color="var(--carbs)" />
           </div>
+
+          {hasMicro && (
+            <div className="micro-summary">
+              <span>Клетчатка {formatNumber(totals.fiber, 1)} г</span>
+              <span>Сахар {formatNumber(totals.sugar, 1)} г</span>
+              <span>Натрий {formatNumber(totals.sodium, 0)} мг</span>
+            </div>
+          )}
         </div>
       </section>
+
+      <div className="today-utility-grid">
+        <WaterCard date={date} goalMl={profile.waterGoalMl ?? 2000} />
+        <DayNote date={date} />
+      </div>
 
       <div className="section-head">
         <div>
@@ -101,10 +122,16 @@ export default function TodayPage({
           </span>
           <h2>Что вы съели сегодня</h2>
         </div>
-        <button type="button" className="button secondary" onClick={onOpenProducts}>
-          <Target size={16} />
-          Все продукты
-        </button>
+        <div className="today-head-actions">
+          <button type="button" className="button ghost" onClick={onCopyDay}>
+            <Copy size={15} />
+            Вчера
+          </button>
+          <button type="button" className="button secondary" onClick={onOpenProducts}>
+            <Target size={16} />
+            Все продукты
+          </button>
+        </div>
       </div>
 
       <div className="meals-grid" key={`meals-${date}`}>
@@ -117,9 +144,12 @@ export default function TodayPage({
             onAdd={() => onAdd(meal)}
             onUpdateGrams={onUpdateGrams}
             onDelete={onDelete}
+            onCopyMeal={() => onCopyMeal(meal)}
           />
         ))}
       </div>
+
+      <InsightsCard date={date} targets={targets} />
 
       <MonthOverview date={date} target={targets.calories} onSelectDate={onOpenDay} />
 

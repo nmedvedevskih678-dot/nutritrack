@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Check, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, Gauge, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
 import Modal from './Modal'
 import BarcodeScanner from './BarcodeScanner'
 import { useFoodSearch } from '../hooks/useFoodSearch'
@@ -10,9 +10,10 @@ import { lookupBarcode } from '../lib/foodApi'
 import { STARTER_FOODS } from '../data/starterFoods'
 import { MEAL_LABELS, nutritionForGrams } from '../lib/nutrition'
 import { formatNumber, parseDecimal } from '../lib/format'
+import { amountLabel, inferFoodUnit, per100Label, unitLabel } from '../lib/units'
 import type { Food, Meal } from '../lib/types'
 
-type Tab = 'search' | 'barcode' | 'custom'
+type Tab = 'search' | 'barcode' | 'custom' | 'quick'
 
 interface AddFoodModalProps {
   open: boolean
@@ -27,6 +28,7 @@ const SOURCE_LABEL = {
   starter: 'База',
   off: 'Open Food Facts',
   custom: 'Мой продукт',
+  pack: 'Магазин',
 }
 
 const MEAL_DEFAULT_TIME: Record<Meal, string> = {
@@ -76,10 +78,34 @@ export default function AddFoodModal({
     protein: '',
     fat: '',
     carbs: '',
+    fiber: '',
+    sugar: '',
+    sodium: '',
     serving: '',
   })
+  const [quick, setQuick] = useState({
+    name: 'Быстрый ввод',
+    grams: '100',
+    kcal: '',
+    protein: '',
+    fat: '',
+    carbs: '',
+  })
+  const [quickError, setQuickError] = useState('')
 
   const customFoods = useLiveQuery(() => db.foods.filter((food) => food.isCustom).toArray(), [])
+  const favoriteFoods = useLiveQuery(
+    () => db.foods.filter((food) => Boolean(food.isFavorite)).limit(8).toArray(),
+    [],
+  )
+  const recentFoods = useLiveQuery(
+    () =>
+      db.foods
+        .filter((food) => Boolean(food.lastUsedAt))
+        .toArray()
+        .then((foods) => foods.sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? '')).slice(0, 8)),
+    [],
+  )
   const { results, loading, error, online } = useFoodSearch(query, open && tab === 'search')
 
   const quickFoods = useMemo(() => {
@@ -88,12 +114,12 @@ export default function AddFoodModal({
       ['starter-001', 'starter-005', 'starter-014', 'starter-021', 'starter-031', 'starter-040'].includes(food.id),
     )
     const seen = new Set<string>()
-    return [...customList, ...basics].filter((food) => {
+    return [...(favoriteFoods ?? []), ...(recentFoods ?? []), ...customList, ...basics].filter((food) => {
       if (seen.has(food.id)) return false
       seen.add(food.id)
       return true
     })
-  }, [customFoods])
+  }, [customFoods, favoriteFoods, recentFoods])
 
   useEffect(() => {
     if (!open) return
@@ -104,7 +130,21 @@ export default function AddFoodModal({
     setBarcodeError('')
     setScannerOpen(false)
     setCustomError('')
-    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    setCustom({
+      name: '',
+      brand: '',
+      barcode: '',
+      kcal: '',
+      protein: '',
+      fat: '',
+      carbs: '',
+      fiber: '',
+      sugar: '',
+      sodium: '',
+      serving: '',
+    })
+    setQuick({ name: 'Быстрый ввод', grams: '100', kcal: '', protein: '', fat: '', carbs: '' })
+    setQuickError('')
     setTimeMode('now')
     setTime(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
     setTimeOpen(false)
@@ -119,6 +159,9 @@ export default function AddFoodModal({
 
   const gramsNumber = parseDecimal(grams)
   const preview = selected && gramsNumber > 0 ? nutritionForGrams(selected, gramsNumber) : null
+  const selectedUnit = selected ? (selected.unit ?? inferFoodUnit(selected.name, selected.category)) : 'g'
+  const customUnit = inferFoodUnit(custom.name)
+  const quickUnit = inferFoodUnit(quick.name)
   const visibleFoods = query.trim() ? results : quickFoods
 
   const chooseFood = (food: Food) => {
@@ -135,6 +178,40 @@ export default function AddFoodModal({
     } finally {
       setAdding(false)
     }
+  }
+
+  const addQuick = async () => {
+    const grams = parseDecimal(quick.grams)
+    const kcal = parseDecimal(quick.kcal)
+    if (!Number.isFinite(grams) || grams <= 0) {
+      setQuickError('Укажите вес порции.')
+      return
+    }
+    if (!Number.isFinite(kcal) || kcal < 0) {
+      setQuickError('Укажите калории.')
+      return
+    }
+    const factor = 100 / grams
+    const protein = Math.max(0, parseDecimal(quick.protein) || 0)
+    const fat = Math.max(0, parseDecimal(quick.fat) || 0)
+    const carbs = Math.max(0, parseDecimal(quick.carbs) || 0)
+    const food: Food = {
+      id: `quick-${createId()}`,
+      name: quick.name.trim() || 'Быстрый ввод',
+      source: 'custom',
+      kcal100: Math.round(kcal * factor * 10) / 10,
+      protein100: Math.round(protein * factor * 10) / 10,
+      fat100: Math.round(fat * factor * 10) / 10,
+      carbs100: Math.round(carbs * factor * 10) / 10,
+      servingGrams: grams,
+      servingLabel: 'порция',
+      unit: inferFoodUnit(quick.name),
+      isCustom: false,
+      cachedAt: new Date().toISOString(),
+    }
+    setQuickError('')
+    await onAdd(food, grams, timeMode === 'custom' ? time || undefined : nowHHmm())
+    onClose()
   }
 
   const runBarcodeLookup = async (codeValue: string) => {
@@ -183,6 +260,9 @@ export default function AddFoodModal({
     const protein = parseDecimal(custom.protein)
     const fat = parseDecimal(custom.fat)
     const carbs = parseDecimal(custom.carbs)
+    const fiber = parseDecimal(custom.fiber)
+    const sugar = parseDecimal(custom.sugar)
+    const sodium = parseDecimal(custom.sodium)
     const serving = parseDecimal(custom.serving)
     const barcodeValue = custom.barcode.replace(/\D/g, '')
     const food: Food = {
@@ -196,7 +276,11 @@ export default function AddFoodModal({
       protein100: Number.isFinite(protein) ? Math.round(protein * 10) / 10 : 0,
       fat100: Number.isFinite(fat) ? Math.round(fat * 10) / 10 : 0,
       carbs100: Number.isFinite(carbs) ? Math.round(carbs * 10) / 10 : 0,
+      fiber100: Number.isFinite(fiber) ? Math.round(fiber * 10) / 10 : undefined,
+      sugar100: Number.isFinite(sugar) ? Math.round(sugar * 10) / 10 : undefined,
+      sodium100: Number.isFinite(sodium) ? Math.round(sodium * 10) / 10 : undefined,
       servingGrams: Number.isFinite(serving) && serving > 0 ? serving : undefined,
+      unit: inferFoodUnit(name),
       isCustom: true,
       cachedAt: new Date().toISOString(),
     }
@@ -204,7 +288,19 @@ export default function AddFoodModal({
     await addCustomFood(food)
     setSelected(food)
     setGrams(String(food.servingGrams ?? 100))
-    setCustom({ name: '', brand: '', barcode: '', kcal: '', protein: '', fat: '', carbs: '', serving: '' })
+    setCustom({
+      name: '',
+      brand: '',
+      barcode: '',
+      kcal: '',
+      protein: '',
+      fat: '',
+      carbs: '',
+      fiber: '',
+      sugar: '',
+      sodium: '',
+      serving: '',
+    })
     setTab('search')
     setQuery(food.name)
   }
@@ -234,7 +330,7 @@ export default function AddFoodModal({
               </div>
               <div className="selected-grams">
                 <label className="field">
-                  <span className="field-label">Порция, г</span>
+                  <span className="field-label">{amountLabel(selectedUnit)}</span>
                   <input
                     type="number"
                     min="1"
@@ -256,7 +352,7 @@ export default function AddFoodModal({
               </div>
             </div>
             <div className="per-100">
-              На 100 г: {formatNumber(selected.kcal100, 1)} ккал · Б {formatNumber(selected.protein100, 1)} г · Ж{' '}
+              {per100Label(selectedUnit)}: {formatNumber(selected.kcal100, 1)} ккал · Б {formatNumber(selected.protein100, 1)} г · Ж{' '}
               {formatNumber(selected.fat100, 1)} г · У {formatNumber(selected.carbs100, 1)} г
             </div>
             <div className="meal-time">
@@ -403,6 +499,10 @@ export default function AddFoodModal({
                 <Plus size={16} />
                 Свой продукт
               </button>
+              <button type="button" className={tab === 'quick' ? 'active' : ''} onClick={() => setTab('quick')}>
+                <Gauge size={16} />
+                Быстро
+              </button>
             </div>
 
             {tab === 'search' && (
@@ -515,7 +615,7 @@ export default function AddFoodModal({
                 </div>
                 <div className="field-grid four">
                   <label className="field">
-                    <span className="field-label">Ккал / 100 г *</span>
+                    <span className="field-label">{`Ккал / 100 ${unitLabel(customUnit)} *`}</span>
                     <input
                       type="number"
                       min="0"
@@ -555,9 +655,41 @@ export default function AddFoodModal({
                     />
                   </label>
                 </div>
+                <div className="field-grid three">
+                  <label className="field">
+                    <span className="field-label">{`Клетчатка / 100 ${unitLabel(customUnit)}`}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={custom.fiber}
+                      onChange={(event) => setCustom({ ...custom, fiber: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">{`Сахар / 100 ${unitLabel(customUnit)}`}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={custom.sugar}
+                      onChange={(event) => setCustom({ ...custom, sugar: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">{`Натрий / 100 ${unitLabel(customUnit)}, мг`}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={custom.sodium}
+                      onChange={(event) => setCustom({ ...custom, sodium: event.target.value })}
+                    />
+                  </label>
+                </div>
                 <div className="field-grid two">
                   <label className="field">
-                    <span className="field-label">Порция, г</span>
+                    <span className="field-label">{amountLabel(customUnit)}</span>
                     <input
                       type="number"
                       min="0"
@@ -582,6 +714,83 @@ export default function AddFoodModal({
                 <button type="button" className="button primary full-width" onClick={() => void saveCustom()}>
                   <Plus size={17} />
                   Сохранить продукт
+                </button>
+              </div>
+            )}
+
+            {tab === 'quick' && (
+              <div className="quick-form">
+                <label className="field">
+                  <span className="field-label">Название</span>
+                  <input
+                    type="text"
+                    value={quick.name}
+                    onChange={(event) => setQuick({ ...quick, name: event.target.value })}
+                    placeholder="Например, обед в кафе"
+                  />
+                </label>
+                <div className="field-grid four">
+                  <label className="field">
+                    <span className="field-label">{amountLabel(quickUnit)}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      max="5000"
+                      value={quick.grams}
+                      onChange={(event) => setQuick({ ...quick, grams: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Ккал</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={quick.kcal}
+                      onChange={(event) => setQuick({ ...quick, kcal: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Белки, г</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={quick.protein}
+                      onChange={(event) => setQuick({ ...quick, protein: event.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span className="field-label">Жиры, г</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={quick.fat}
+                      onChange={(event) => setQuick({ ...quick, fat: event.target.value })}
+                    />
+                  </label>
+                </div>
+                <div className="field-grid two">
+                  <label className="field">
+                    <span className="field-label">Углеводы, г</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      value={quick.carbs}
+                      onChange={(event) => setQuick({ ...quick, carbs: event.target.value })}
+                    />
+                  </label>
+                  <div className="quick-hint">
+                    <Gauge size={18} />
+                    <span>Для случаев, когда состав неизвестен. Запись сохранится только в дневнике.</span>
+                  </div>
+                </div>
+                {quickError && <FieldError>{quickError}</FieldError>}
+                <button type="button" className="button primary full-width" onClick={() => void addQuick()}>
+                  <Check size={17} />
+                  Добавить без продукта
                 </button>
               </div>
             )}

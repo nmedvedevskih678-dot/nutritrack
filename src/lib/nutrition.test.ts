@@ -62,7 +62,7 @@ describe('nutrition calculations', () => {
 
   it('scales food values per grams', () => {
     const food = { kcal100: 165, protein100: 31, fat100: 3.6, carbs100: 0 }
-    expect(nutritionForGrams(food, 150)).toEqual({
+    expect(nutritionForGrams(food, 150)).toMatchObject({
       kcal: 247.5,
       protein: 46.5,
       fat: 5.4,
@@ -75,7 +75,7 @@ describe('nutrition calculations', () => {
       { kcal: 100.5, protein: 10.2, fat: 2.4, carbs: 12.1 },
       { kcal: 250, protein: 20, fat: 8, carbs: 30 },
     ])
-    expect(totals).toEqual({ kcal: 350.5, protein: 30.2, fat: 10.4, carbs: 42.1 })
+    expect(totals).toMatchObject({ kcal: 350.5, protein: 30.2, fat: 10.4, carbs: 42.1 })
     expect(remainingCalories(calculateTargets(male), totals)).toBe(2280)
   })
 
