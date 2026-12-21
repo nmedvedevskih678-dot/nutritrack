@@ -6467,6 +6467,41 @@ body {
   background: var(--success-soft);
 }
 
+.nav-indicator { display: none; }
+
+.ring-milestone {
+  position: absolute;
+  inset: 2%;
+  border: 2px solid var(--success);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: milestone-ring 650ms ease-out both;
+}
+
+@keyframes milestone-ring {
+  from { opacity: .65; transform: scale(.92); }
+  to { opacity: 0; transform: scale(1.13); }
+}
+
+.water-icon-pulse { animation: water-feedback 340ms ease-out; }
+@keyframes water-feedback {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+.water-track span {
+  transition: width 360ms cubic-bezier(.22, 1, .36, 1);
+}
+
+.calorie-ring .ring-value {
+  transition: stroke-dashoffset 480ms cubic-bezier(.22, 1, .36, 1), stroke 200ms ease;
+}
+
+.macro-track > span {
+  transition: width 360ms cubic-bezier(.22, 1, .36, 1), background-color 180ms ease;
+}
+
 @media (max-width: 600px) {
   :root[data-theme='light'] {
     --muted: #69513a;
@@ -6507,6 +6542,20 @@ body {
     border-top: 1px solid var(--border);
     background: var(--surface);
     box-shadow: 0 -4px 20px rgba(55, 35, 15, .08);
+  }
+
+  .nav-indicator {
+    display: block;
+    position: absolute;
+    top: 2px;
+    left: calc((var(--active-tab, 0) + .5) * 20%);
+    width: 24px;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--success);
+    transform: translateX(-50%);
+    transition: left 240ms cubic-bezier(.22, 1, .36, 1);
+    pointer-events: none;
   }
 
   .bottom-nav-item {
@@ -6576,5 +6625,37 @@ body {
   .modal-tabs button svg { display: none; }
   .food-results { max-height: min(38dvh, 320px); box-shadow: none; }
   .food-result { min-height: 48px; padding: 8px 10px; }
+  .food-selected .food-confirm {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    box-shadow: 0 -4px 16px rgba(55, 35, 15, .12);
+  }
   .more-menu-list { padding-bottom: 4px; }
+}
+
+@media (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .modal.food-modal {
+    animation: food-sheet-in 260ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  .modal-backdrop:has(.food-modal) {
+    animation: sheet-backdrop-in 180ms ease-out both;
+  }
+}
+
+@keyframes food-sheet-in {
+  from { opacity: .6; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes sheet-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-milestone, .water-icon-pulse { animation: none !important; }
+  .nav-indicator, .water-track span, .calorie-ring .ring-value, .macro-track > span {
+    transition: none !important;
+  }
 }

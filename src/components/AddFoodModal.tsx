@@ -458,7 +458,7 @@ export default function AddFoodModal({
             </div>
             <button
               type="button"
-              className="button primary full-width"
+              className="button primary full-width food-confirm"
               onClick={() => void addSelected()}
               disabled={adding || !preview}
             >
@@ -780,7 +780,7 @@ export default function AddFoodModal({
         )}
       </Modal>
 
-      {scannerOpen && <Suspense fallback={<div role="status">???????? ????????</div>}>
+      {scannerOpen && <Suspense fallback={<div role="status">Загрузка сканера…</div>}>
       <BarcodeScanner
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}

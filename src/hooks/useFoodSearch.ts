@@ -54,7 +54,7 @@ export function useFoodSearch(query: string, enabled = true) {
         .catch((err: unknown) => {
           if (!cancelled) setRemoteResult({
             query: trimmed, foods: [],
-            error: err instanceof Error ? err.message : '?? ??????? ????????? ??????? ?????',
+            error: err instanceof Error ? err.message : 'Не удалось выполнить сетевой поиск',
           })
         })
     }, 450)

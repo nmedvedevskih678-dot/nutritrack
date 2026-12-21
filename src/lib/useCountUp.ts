@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
  * Плавно подводит число к новому значению (600–800 мс).
  * Уважает prefers-reduced-motion: при reduce значение меняется мгновенно.
  */
-export function useCountUp(value: number, duration = 640): number {
+export function useCountUp(value: number, duration = 420): number {
   const [display, setDisplay] = useState(value)
   const fromRef = useRef(value)
   const rafRef = useRef<number | null>(null)

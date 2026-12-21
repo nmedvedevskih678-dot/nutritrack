@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarDays,
@@ -114,6 +114,7 @@ export default function App() {
   const weights = useLiveQuery(() => db.weights.orderBy('date').toArray(), [])
   const targets = profile ? calculateTargets(profile) : null
   const currentNav = NAV.find((item) => item.page === page) ?? NAV[0]
+  const activeTab = page === 'today' ? 0 : page === 'planner' ? 2 : page === 'products' ? 3 : 4
 
   useEffect(() => {
     let cancelled = false
@@ -553,7 +554,9 @@ export default function App() {
           </div>
         </main>
 
-        <nav className="bottom-nav" aria-label="Мобильная навигация">
+        <nav className="bottom-nav" aria-label="Мобильная навигация"
+          style={{ '--active-tab': activeTab } as CSSProperties}>
+          <span className="nav-indicator" aria-hidden="true" />
           {MOBILE_PRIMARY.slice(0, 1).map((id) => {
             const item = NAV.find((nav) => nav.page === id)!
             const Icon = item.icon

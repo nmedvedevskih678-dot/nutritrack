@@ -11,6 +11,7 @@ interface WaterCardProps {
 
 export default function WaterCard({ date, goalMl }: WaterCardProps) {
   const [custom, setCustom] = useState('')
+  const [pulse, setPulse] = useState(0)
   const entries = useLiveQuery(() => db.water.where('date').equals(date).toArray(), [date])
   const total = useMemo(() => (entries ?? []).reduce((sum, entry) => sum + entry.ml, 0), [entries])
   const percent = goalMl > 0 ? Math.min(100, Math.round((total / goalMl) * 100)) : 0
@@ -18,19 +19,20 @@ export default function WaterCard({ date, goalMl }: WaterCardProps) {
 
   const add = async (ml: number) => {
     await addWater(date, ml)
+    setPulse((value) => value + 1)
   }
 
   const addCustom = async () => {
     const value = Number(custom.replace(',', '.'))
     if (!Number.isFinite(value) || value <= 0) return
-    await addWater(date, value)
+    await add(value)
     setCustom('')
   }
 
   return (
     <section className="water-card">
       <div className="water-card-head">
-        <span className="water-icon">
+        <span className={`water-icon ${pulse ? 'water-icon-pulse' : ''}`} key={pulse}>
           <Droplets size={18} />
         </span>
         <div>
@@ -39,7 +41,7 @@ export default function WaterCard({ date, goalMl }: WaterCardProps) {
             {formatNumber(total, 0)} <small>из {formatNumber(goalMl, 0)} мл</small>
           </h2>
         </div>
-        <span className="water-percent">{percent}%</span>
+        <span className="water-percent" aria-live="polite">{percent}%</span>
       </div>
 
       <div className="water-track" aria-label={`Выпито ${percent}% воды`}>
