@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { db } from '../lib/db'
@@ -23,12 +23,12 @@ function monthTitle(month: Date): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-export default function MonthOverview({ date, target, onSelectDate }: MonthOverviewProps) {
-  const [month, setMonth] = useState<Date>(() => monthStartOf(date))
+export default function MonthOverview(props: MonthOverviewProps) {
+  return <MonthOverviewContent key={props.date} {...props} />
+}
 
-  useEffect(() => {
-    setMonth(monthStartOf(date))
-  }, [date])
+function MonthOverviewContent({ date, target, onSelectDate }: MonthOverviewProps) {
+  const [month, setMonth] = useState<Date>(() => monthStartOf(date))
 
   const year = month.getFullYear()
   const monthIndex = month.getMonth()

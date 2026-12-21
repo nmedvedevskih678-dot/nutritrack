@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 interface NumberFieldProps {
   value: number
@@ -13,10 +13,6 @@ export default function NumberField({ value, onChange, min = 0, max = 9999, step
   const [text, setText] = useState(String(value))
   const [focused, setFocused] = useState(false)
 
-  useEffect(() => {
-    if (!focused) setText(String(value))
-  }, [value, focused])
-
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
 
   return (
@@ -26,9 +22,9 @@ export default function NumberField({ value, onChange, min = 0, max = 9999, step
       min={min}
       max={max}
       step={step}
-      value={text}
+      value={focused ? text : String(value)}
       aria-label={ariaLabel}
-      onFocus={() => setFocused(true)}
+      onFocus={() => { setText(String(value)); setFocused(true) }}
       onChange={(event) => {
         const raw = event.target.value
         setText(raw)

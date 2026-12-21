@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   CalendarDays,
@@ -18,18 +18,7 @@ import {
   ShoppingBasket,
 } from 'lucide-react'
 import TodayPage from './pages/TodayPage'
-import PlannerPage from './pages/PlannerPage'
-import ProductsPage from './pages/ProductsPage'
-import ReportPage from './pages/ReportPage'
-import CalendarPage from './pages/CalendarPage'
-import ProfilePage from './pages/ProfilePage'
-import SettingsPage from './pages/SettingsPage'
-import RecipesPage from './pages/RecipesPage'
-import ShoppingPage from './pages/ShoppingPage'
 import ProfileSetup from './components/ProfileSetup'
-import StoreSetup from './components/StoreSetup'
-import AddFoodModal from './components/AddFoodModal'
-import AnimatedContent from './components/AnimatedContent'
 import {
   db,
   createId,
@@ -39,6 +28,8 @@ import {
   getStoreSetupDone,
   markStoreSetupDone,
   recordFoodUsage,
+  removeDiaryEntry,
+  transferPlan,
   saveProfile,
   saveTheme,
 } from './lib/db'
@@ -46,6 +37,17 @@ import { calculateTargets, nutritionForGrams } from './lib/nutrition'
 import { recipeToFood } from './lib/recipes'
 import { addDays, dateKey } from './lib/date'
 import type { Food, Meal, PlanEntry, Profile, Recipe, Theme } from './lib/types'
+
+const PlannerPage = lazy(() => import('./pages/PlannerPage'))
+const ProductsPage = lazy(() => import('./pages/ProductsPage'))
+const ReportPage = lazy(() => import('./pages/ReportPage'))
+const CalendarPage = lazy(() => import('./pages/CalendarPage'))
+const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const SettingsPage = lazy(() => import('./pages/SettingsPage'))
+const RecipesPage = lazy(() => import('./pages/RecipesPage'))
+const ShoppingPage = lazy(() => import('./pages/ShoppingPage'))
+const StoreSetup = lazy(() => import('./components/StoreSetup'))
+const AddFoodModal = lazy(() => import('./components/AddFoodModal'))
 
 type Page = 'today' | 'calendar' | 'recipes' | 'shopping' | 'planner' | 'products' | 'report' | 'profile' | 'settings'
 
@@ -278,7 +280,7 @@ export default function App() {
   }
 
   const deleteEntry = async (id: string) => {
-    await db.entries.delete(id)
+    await removeDiaryEntry(id)
     showToast('Запись удалена')
   }
 
@@ -292,29 +294,8 @@ export default function App() {
   }
 
   const planToDiary = async (plan: PlanEntry) => {
-    await createEntry(
-      {
-        id: plan.foodId ?? plan.id,
-        name: plan.foodName,
-        source: 'custom',
-        unit: plan.unit,
-        pieceGrams: plan.pieceGrams,
-        kcal100: plan.kcal100,
-        protein100: plan.protein100,
-        fat100: plan.fat100,
-        carbs100: plan.carbs100,
-        fiber100: plan.fiber100,
-        sugar100: plan.sugar100,
-        sodium100: plan.sodium100,
-        isCustom: false,
-        cachedAt: new Date().toISOString(),
-        ...(plan.recipeId ? { recipeId: plan.recipeId } : {}),
-      },
-      plan.grams,
-      plan.meal,
-    )
-    await db.plans.update(plan.id, { done: true })
-    showToast(`${plan.foodName} — в дневнике`)
+    const added = await transferPlan(plan.id)
+    showToast(added ? `${plan.foodName} — в дневнике` : 'Запись уже в дневнике')
   }
 
   const copyDay = async () => {
@@ -405,12 +386,14 @@ export default function App() {
 
   if (storeSetupDone === false) {
     return (
+      <Suspense fallback={<div role="status">Загрузка…</div>}>
       <StoreSetup
         onDone={() => {
           void markStoreSetupDone()
           setStoreSetupDone(true)
         }}
       />
+      </Suspense>
     )
   }
 
@@ -479,6 +462,7 @@ export default function App() {
       case 'profile':
         return (
           <ProfilePage
+            key={profile.updatedAt}
             profile={profile}
             weights={weights ?? []}
             onSave={saveUserProfile}
@@ -558,16 +542,11 @@ export default function App() {
         </header>
 
         <main>
-          <AnimatedContent
-            key={`${page}-${date}`}
-            className="page-reveal"
-            trigger="mount"
-            distance={10}
-            duration={0.28}
-            ease="power2.out"
-          >
-            {pageContent}
-          </AnimatedContent>
+          <div key={`${page}-${date}`} className="page-reveal">
+            <Suspense fallback={<div role="status">?????????</div>}>
+              {pageContent}
+            </Suspense>
+          </div>
         </main>
 
         <nav className="bottom-nav" aria-label="Мобильная навигация">
@@ -611,6 +590,7 @@ export default function App() {
       </div>
 
       {addState && (
+        <Suspense fallback={<div role="status">Загрузка…</div>}>
         <AddFoodModal
           open
           meal={addState.meal}
@@ -619,6 +599,7 @@ export default function App() {
           onClose={() => setAddState(null)}
           onAdd={handleModalAdd}
         />
+        </Suspense>
       )}
 
       {toast && (

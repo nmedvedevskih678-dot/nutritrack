@@ -55,4 +55,18 @@ describe('food import', () => {
     await setInstalledPacks([])
     expect(await db.foods.where('source').equals('pack').count()).toBe(0)
   })
+
+  it('preserves built-in products on matching imports', async () => {
+    const starter = await db.foods.where('source').equals('starter').first()
+    expect(starter).toBeTruthy()
+    const result = await importFoodsFile(csvFile(JSON.stringify([{ name: starter!.name, kcal100: 100 }])))
+    expect(result.skipped).toBe(1)
+    expect(await db.foods.get(starter!.id)).toEqual(starter)
+  })
+
+  it('deduplicates repeated products within one import', async () => {
+    const result = await importFoodsFile(csvFile('name;barcode;kcal100\nТестовый продукт;1234567890123;100\nТестовый продукт;1234567890123;110'))
+    expect(result).toEqual({ added: 1, updated: 1, skipped: 0 })
+    expect((await db.foods.where('barcode').equals('1234567890123').first())?.kcal100).toBe(110)
+  })
 })

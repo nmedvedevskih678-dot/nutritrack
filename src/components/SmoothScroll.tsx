@@ -1,58 +1,25 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import gsap from 'gsap'
-import { ScrollTrigger } from 'gsap/ScrollTrigger'
-import { ReactLenis, useLenis, type LenisRef } from 'lenis/react'
+import { useEffect, type ReactNode } from 'react'
+import Lenis from 'lenis'
 
-gsap.registerPlugin(ScrollTrigger)
-
-function ScrollTriggerSync() {
-  useLenis(ScrollTrigger.update)
-  return null
-}
-
-interface SmoothScrollProps {
-  children: ReactNode
-}
-
-/**
- * Lenis + GSAP ScrollTrigger.
- * Lenis follows prefers-reduced-motion by default; touch scrolling stays native.
- */
-export default function SmoothScroll({ children }: SmoothScrollProps) {
-  const lenisRef = useRef<LenisRef>(null)
-  const isTouch =
-    typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-
+export default function SmoothScroll({ children }: { children: ReactNode }) {
   useEffect(() => {
-    if (isTouch) return
-    const update = (time: number) => {
-      lenisRef.current?.lenis?.raf(time * 1000)
+    if (window.matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches) return
+    const lenis = new Lenis({
+      smoothWheel: true,
+      lerp: 0.1,
+      anchors: true,
+      prevent: (node) => Boolean(node.closest('.modal, .modal-backdrop, input, textarea, select')),
+    })
+    let frame = 0
+    const tick = (time: number) => {
+      lenis.raf(time)
+      frame = requestAnimationFrame(tick)
     }
-    gsap.ticker.add(update)
-    gsap.ticker.lagSmoothing(0)
+    frame = requestAnimationFrame(tick)
     return () => {
-      gsap.ticker.remove(update)
+      cancelAnimationFrame(frame)
+      lenis.destroy()
     }
-  }, [isTouch])
-
-  if (isTouch) return <>{children}</>
-
-  return (
-    <ReactLenis
-      root
-      ref={lenisRef}
-      options={{
-        autoRaf: false,
-        lerp: 0.1,
-        smoothWheel: true,
-        syncTouch: false,
-        anchors: true,
-        prevent: (node) =>
-          Boolean(node.closest('.modal, .modal-backdrop, input, textarea, select')),
-      }}
-    >
-      <ScrollTriggerSync />
-      {children}
-    </ReactLenis>
-  )
+  }, [])
+  return <>{children}</>
 }

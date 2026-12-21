@@ -90,6 +90,7 @@ export interface Entry {
 
 export interface PlanEntry {
   id: string
+  diaryEntryId?: string
   date: string
   meal: Meal
   time?: string

@@ -1,4 +1,4 @@
-import Dexie, { type Table } from 'dexie'
+import Dexie, { type Table, type Transaction } from 'dexie'
 import type {
   DayLog,
   Entry,
@@ -14,11 +14,11 @@ import type {
   WaterEntry,
   WeightEntry,
 } from './types'
-import { STARTER_FOODS, STARTER_VERSION } from '../data/starterFoods'
-import { ALL_PACK_FOODS, STORE_PACKS } from '../data/storePacks'
+import { isBackupData } from './backupValidation'
+import { STARTER_VERSION } from '../data/catalogVersion'
 
 const PACK_VERSION = '12'
-const VALID_STORES = new Set<StoreId>(STORE_PACKS.map((store) => store.id))
+const VALID_STORES = new Set<StoreId>(['perekrestok', 'vkusno', 'lavka', 'samokat', 'dixy'])
 
 class NutriTrackDatabase extends Dexie {
   foods!: Table<Food, string>
@@ -70,6 +70,24 @@ class NutriTrackDatabase extends Dexie {
 
 export const db = new NutriTrackDatabase()
 
+let catalog: Food[] | undefined
+let catalogRevision = 0
+function invalidateCatalog() {
+  catalog = undefined
+  catalogRevision++
+}
+const watchedTransactions = new WeakSet<Transaction>()
+function watchCatalog(transaction: Transaction) {
+  if (watchedTransactions.has(transaction)) return
+  watchedTransactions.add(transaction)
+  transaction.on('complete', invalidateCatalog)
+}
+db.foods.hook('creating', (_key, _value, transaction) => { watchCatalog(transaction) })
+db.foods.hook('updating', (_changes, _key, _value, transaction) => { watchCatalog(transaction) })
+db.foods.hook('deleting', (_key, _value, transaction) => { watchCatalog(transaction) })
+// Dexie also emits this event for writes from other tabs.
+Dexie.on('storagemutated', invalidateCatalog)
+
 export function createId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
     return crypto.randomUUID()
@@ -98,6 +116,7 @@ function packFoodKey(food: Pick<Food, 'name' | 'brand'>): string {
 }
 
 async function syncPackFoods(installed: StoreId[]): Promise<void> {
+  const { ALL_PACK_FOODS } = await import('../data/storePacks')
   const existing = await db.foods.where('source').equals('pack').toArray()
   const saved = new Map<string, Pick<Food, 'isFavorite' | 'lastUsedAt' | 'usageCount'>>()
   for (const food of existing) {
@@ -168,6 +187,7 @@ export async function ensurePacks(): Promise<void> {
 export async function ensureSeeded(): Promise<void> {
   const row = await db.meta.get('starterVersion')
   if (row?.value !== String(STARTER_VERSION)) {
+    const { STARTER_FOODS } = await import('../data/starterFoods')
     await db.foods.bulkPut(STARTER_FOODS)
     await db.meta.put({ key: 'starterVersion', value: String(STARTER_VERSION) })
   }
@@ -242,7 +262,9 @@ function normalize(value: string): string {
 
 export async function searchLocalFoods(query: string, limit = 40): Promise<Food[]> {
   const words = normalize(query).split(/\s+/).filter(Boolean)
-  const foods = await db.foods.toArray()
+  const revision = catalogRevision
+  const foods = catalog ?? await db.foods.toArray()
+  if (revision === catalogRevision) catalog = foods
   const scored = foods
     .map((food) => {
       const haystack = normalize(
@@ -329,6 +351,26 @@ export async function deleteWater(id: string): Promise<void> {
   await db.water.delete(id)
 }
 
+export async function transferPlan(id: string): Promise<boolean> {
+  return db.transaction('rw', db.plans, db.entries, async () => {
+    const plan = await db.plans.get(id)
+    if (!plan) return false
+    if (plan.diaryEntryId && await db.entries.get(plan.diaryEntryId)) return false
+    const { done: _done, diaryEntryId: _previous, ...snapshot } = plan
+    const entryId = createId()
+    await db.entries.add({ ...snapshot, id: entryId, createdAt: new Date().toISOString() })
+    await db.plans.update(id, { done: true, diaryEntryId: entryId })
+    return true
+  })
+}
+
+export async function removeDiaryEntry(id: string): Promise<void> {
+  await db.transaction('rw', db.plans, db.entries, async () => {
+    await db.entries.delete(id)
+    await db.plans.filter((plan) => plan.diaryEntryId === id).modify({ diaryEntryId: undefined, done: false })
+  })
+}
+
 export interface BackupData {
   version: 2
   exportedAt: string
@@ -340,12 +382,14 @@ export interface BackupData {
   recipes: Recipe[]
   water: WaterEntry[]
   dayLogs: DayLog[]
+  shopping?: ShoppingItem[]
+  reminders?: ReminderSettings
   installedPacks: StoreId[]
   theme: Theme
 }
 
 export async function exportBackup(): Promise<BackupData> {
-  const [profile, foods, entries, plans, weights, recipes, water, dayLogs, installedPacks, theme] = await Promise.all([
+  const [profile, foods, entries, plans, weights, recipes, water, dayLogs, installedPacks, theme, shopping, reminders] = await Promise.all([
     db.profile.get('me'),
     db.foods.toArray(),
     db.entries.toArray(),
@@ -356,6 +400,8 @@ export async function exportBackup(): Promise<BackupData> {
     db.dayLogs.toArray(),
     getInstalledPacks(),
     getTheme(),
+    db.shopping.toArray(),
+    getReminderSettings(),
   ])
   return {
     version: 2,
@@ -368,15 +414,18 @@ export async function exportBackup(): Promise<BackupData> {
     recipes,
     water,
     dayLogs,
+    shopping,
+    reminders,
     installedPacks,
     theme,
   }
 }
 
 export async function importBackup(data: BackupData): Promise<void> {
+  if (!isBackupData(data)) throw new Error('Invalid backup')
   await db.transaction(
     'rw',
-    [db.foods, db.entries, db.plans, db.weights, db.profile, db.meta, db.recipes, db.water, db.dayLogs],
+    [db.foods, db.entries, db.plans, db.weights, db.profile, db.meta, db.recipes, db.water, db.dayLogs, db.shopping],
     async () => {
       await Promise.all([
         db.foods.clear(),
@@ -387,6 +436,7 @@ export async function importBackup(data: BackupData): Promise<void> {
         db.recipes.clear(),
         db.water.clear(),
         db.dayLogs.clear(),
+        db.shopping.clear(),
         db.meta.clear(),
       ])
       if (data.profile) await saveProfile(data.profile)
@@ -397,6 +447,8 @@ export async function importBackup(data: BackupData): Promise<void> {
       if (Array.isArray(data.recipes)) await db.recipes.bulkPut(data.recipes)
       if (Array.isArray(data.water)) await db.water.bulkPut(data.water)
       if (Array.isArray(data.dayLogs)) await db.dayLogs.bulkPut(data.dayLogs)
+      if (data.shopping) await db.shopping.bulkPut(data.shopping)
+      if (data.reminders) await saveReminderSettings(data.reminders)
       await db.meta.put({ key: 'theme', value: data.theme === 'light' ? 'light' : 'dark' })
       const packs = Array.isArray(data.installedPacks) ? data.installedPacks.filter(isStoreId) : []
       await db.meta.put({ key: 'installedPacks', value: JSON.stringify([...new Set(packs)]) })
@@ -409,7 +461,7 @@ export async function importBackup(data: BackupData): Promise<void> {
 export async function resetEverything(): Promise<void> {
   await db.transaction(
     'rw',
-    [db.foods, db.entries, db.plans, db.weights, db.profile, db.meta, db.recipes, db.water, db.dayLogs],
+    [db.foods, db.entries, db.plans, db.weights, db.profile, db.meta, db.recipes, db.water, db.dayLogs, db.shopping],
     async () => {
       await Promise.all([
         db.foods.clear(),
@@ -421,6 +473,7 @@ export async function resetEverything(): Promise<void> {
         db.recipes.clear(),
         db.water.clear(),
         db.dayLogs.clear(),
+        db.shopping.clear(),
       ])
     },
   )

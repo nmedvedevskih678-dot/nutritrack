@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Activity, Flame, Plus, Save, Scale, Target, Trash2 } from 'lucide-react'
 import type { ActivityLevel, GoalType, Profile, WeightEntry } from '../lib/types'
 import {
@@ -36,11 +36,6 @@ export default function ProfilePage({
   const [weightInput, setWeightInput] = useState(String(profile.weightKg))
   const [busy, setBusy] = useState(false)
   const targets = useMemo(() => calculateTargets(draft), [draft])
-
-  useEffect(() => {
-    setDraft(profile)
-    setWeightInput(String(profile.weightKg))
-  }, [profile])
 
   const update = <K extends keyof Profile>(key: K, value: Profile[K]) => {
     setDraft((current) => ({ ...current, [key]: value }))

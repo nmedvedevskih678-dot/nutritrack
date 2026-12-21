@@ -12,13 +12,13 @@ export default function BarcodeScanner({ open, onClose, onDetected }: BarcodeSca
   const videoRef = useRef<HTMLVideoElement>(null)
   const controlsRef = useRef<IScannerControls | null>(null)
   const [error, setError] = useState('')
-  const [starting, setStarting] = useState(false)
+  const [starting, setStarting] = useState(true)
+  const detectedRef = useRef(onDetected)
+  useEffect(() => { detectedRef.current = onDetected }, [onDetected])
 
   useEffect(() => {
     if (!open) return
     let cancelled = false
-    setError('')
-    setStarting(true)
 
     const start = async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -40,7 +40,7 @@ export default function BarcodeScanner({ open, onClose, onDetected }: BarcodeSca
           if (!text) return
           cancelled = true
           controlsRef.current?.stop()
-          onDetected(text)
+          detectedRef.current(text)
         })
         if (cancelled) {
           controls.stop()
@@ -66,7 +66,7 @@ export default function BarcodeScanner({ open, onClose, onDetected }: BarcodeSca
       controlsRef.current?.stop()
       controlsRef.current = null
     }
-  }, [open, onDetected])
+  }, [open])
 
   if (!open) return null
 

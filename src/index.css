@@ -201,6 +201,17 @@ a {
   width: 100%;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .page-reveal {
+    animation: page-enter 280ms ease-out both;
+  }
+}
+
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 /* Lenis */
 html.lenis,
 html.lenis body {

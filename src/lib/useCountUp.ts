@@ -13,23 +13,16 @@ export function useCountUp(value: number, duration = 640): number {
     const from = fromRef.current
     const to = value
 
-    if (from === to) {
-      setDisplay(to)
-      return
-    }
-
-    if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      fromRef.current = to
-      setDisplay(to)
-      return
-    }
+    if (from === to) return
+    const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const start = performance.now()
 
     const tick = (now: number) => {
-      const t = Math.min((now - start) / duration, 1)
+      const t = reduced || duration <= 0 ? 1 : Math.min((now - start) / duration, 1)
       const eased = 1 - Math.pow(1 - t, 3)
-      setDisplay(from + (to - from) * eased)
+      fromRef.current = from + (to - from) * eased
+      setDisplay(fromRef.current)
       if (t < 1) {
         rafRef.current = requestAnimationFrame(tick)
       } else {
@@ -41,7 +34,6 @@ export function useCountUp(value: number, duration = 640): number {
 
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
-      fromRef.current = to
     }
   }, [value, duration])
 

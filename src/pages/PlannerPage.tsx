@@ -120,6 +120,7 @@ export default function PlannerPage({
                     <button
                       type="button"
                       className="plan-check"
+                      disabled={Boolean(plan.diaryEntryId)}
                       onClick={() => onToggle(plan.id, !plan.done)}
                       aria-label={plan.done ? 'Снять отметку' : 'Отметить выполненным'}
                     >
@@ -153,8 +154,8 @@ export default function PlannerPage({
                       <span>{unitLabel(plan.unit)}</span>
                     </label>
                     <div className="plan-row-actions">
-                      <button type="button" className="mini-action" onClick={() => onToDiary(plan)}>
-                        В дневник
+                      <button type="button" className="mini-action" disabled={Boolean(plan.diaryEntryId)} onClick={() => onToDiary(plan)}>
+                        {plan.diaryEntryId ? 'В дневнике' : 'В дневник'}
                       </button>
                       <button
                         type="button"

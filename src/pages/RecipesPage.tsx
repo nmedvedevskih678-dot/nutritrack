@@ -237,7 +237,8 @@ export default function RecipesPage({ onPick, onToast }: RecipesPageProps) {
       </section>
 
 
-      <RecipeModal
+      {modalOpen && <RecipeModal
+        key={editing?.id ?? 'new'}
         open={modalOpen}
         recipe={editing}
         onClose={() => setModalOpen(false)}
@@ -245,7 +246,7 @@ export default function RecipesPage({ onPick, onToast }: RecipesPageProps) {
           await saveRecipe(recipe)
           onToast(editing ? 'Блюдо обновлено' : 'Блюдо добавлено')
         }}
-      />
+      />}
     </div>
   )
 }

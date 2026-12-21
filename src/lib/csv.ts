@@ -9,7 +9,13 @@ const MEAL_LABEL: Record<Meal, string> = {
 }
 
 function cell(value: string | number): string {
-  const text = String(value)
+  const raw = String(value)
+  let start = 0
+  while (start < raw.length && (raw.charCodeAt(start) < 32 || /\s/.test(raw[start]))) start++
+  const dangerous = /^[=+@-]/.test(raw.slice(start)) || /^[\t\r\n]/.test(raw)
+  const text = typeof value === 'string' && dangerous
+    ? `'${raw}`
+    : raw
   return /[;"\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 

@@ -8,26 +8,37 @@ interface DayNoteProps {
 }
 
 export default function DayNote({ date }: DayNoteProps) {
-  const log = useLiveQuery(() => db.dayLogs.get(date), [date])
-  const [note, setNote] = useState('')
+  return <DayNoteLoader key={date} date={date} />
+}
+
+function DayNoteLoader({ date }: DayNoteProps) {
+  const log = useLiveQuery(async () => (await db.dayLogs.get(date)) ?? null, [date])
+  if (log === undefined) return null
+  return <DayNoteEditor key={date} date={date} initialNote={log?.note ?? ''} />
+}
+
+function DayNoteEditor({ date, initialNote }: DayNoteProps & { initialNote: string }) {
+  const [note, setNote] = useState(initialNote)
   const [saved, setSaved] = useState(false)
   const timer = useRef<number | null>(null)
+  const statusTimer = useRef<number | null>(null)
+  const pending = useRef<string | null>(null)
 
-  useEffect(() => {
-    setNote(log?.note ?? '')
-    setSaved(false)
-  }, [date, log?.note, log?.updatedAt])
+  useEffect(() => () => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    if (statusTimer.current !== null) window.clearTimeout(statusTimer.current)
+    if (pending.current !== null) void saveDayLog(date, pending.current)
+  }, [date])
 
-  useEffect(() => {
-    return () => {
-      if (timer.current) window.clearTimeout(timer.current)
-    }
-  }, [])
-
-  const save = async (value: string) => {
+  const save = async () => {
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    const value = pending.current
+    if (value === null) return
+    pending.current = null
     await saveDayLog(date, value)
     setSaved(true)
-    window.setTimeout(() => setSaved(false), 1600)
+    if (statusTimer.current !== null) window.clearTimeout(statusTimer.current)
+    statusTimer.current = window.setTimeout(() => setSaved(false), 1600)
   }
 
   return (
@@ -47,12 +58,13 @@ export default function DayNote({ date }: DayNoteProps) {
         maxLength={1200}
         placeholder="Голод, самочувствие, что хочется изменить завтра…"
         onChange={(event) => {
+          pending.current = event.target.value
           setNote(event.target.value)
           setSaved(false)
           if (timer.current) window.clearTimeout(timer.current)
-          timer.current = window.setTimeout(() => void save(event.target.value), 800)
+          timer.current = window.setTimeout(() => void save(), 800)
         }}
-        onBlur={() => void save(note)}
+        onBlur={() => void save()}
       />
       <span className="day-note-count">{note.length}/1200</span>
     </section>

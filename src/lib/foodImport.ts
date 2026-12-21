@@ -42,7 +42,7 @@ const HEADER_ALIASES: Record<string, string> = {
   servinggrams: 'servingGrams',
   порция: 'servingGrams',
   servinglabel: 'servingLabel',
-  'порция (подпись)': 'servingLabel',
+  порцияподпись: 'servingLabel',
 }
 
 function normalizeHeader(value: string): string {
@@ -108,7 +108,8 @@ function parseJson(text: string): ImportedRow[] {
       const row: ImportedRow = {}
       for (const [key, value] of Object.entries(item)) {
         if (value === null || value === undefined) continue
-        row[normalizeHeader(key)] = String(value)
+        const normalized = normalizeHeader(key)
+        row[HEADER_ALIASES[normalized] ?? normalized] = String(value)
       }
       return row
     })
@@ -169,25 +170,36 @@ export async function importFoodsFile(file: File): Promise<ImportResult> {
   )
   let added = 0
   let updated = 0
+  let skipped = rows.length - foods.length
   for (const food of foods) {
+    const nameKey = `${food.name.toLocaleLowerCase('ru-RU')}|${(food.brand ?? '').toLocaleLowerCase('ru-RU')}`
     const existing =
       (food.barcode ? byBarcode.get(food.barcode) : undefined) ??
-      byName.get(`${food.name.toLocaleLowerCase('ru-RU')}|${(food.brand ?? '').toLocaleLowerCase('ru-RU')}`)
+      byName.get(nameKey)
     if (existing) {
-      await db.foods.put({
+      if (!existing.isCustom) {
+        skipped += 1
+        continue
+      }
+      const updatedFood = {
         ...food,
         id: existing.id,
         isFavorite: existing.isFavorite,
         lastUsedAt: existing.lastUsedAt,
         usageCount: existing.usageCount,
-      })
+      }
+      await db.foods.put(updatedFood)
+      if (food.barcode) byBarcode.set(food.barcode, updatedFood)
+      byName.set(nameKey, updatedFood)
       updated += 1
     } else {
       await db.foods.put(food)
+      if (food.barcode) byBarcode.set(food.barcode, food)
+      byName.set(nameKey, food)
       added += 1
     }
   }
-  return { added, updated, skipped: rows.length - foods.length }
+  return { added, updated, skipped }
 }
 
 export function foodImportTemplate(): string {

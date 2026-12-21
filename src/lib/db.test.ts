@@ -8,10 +8,14 @@ import {
   exportBackup,
   getFoodByBarcode,
   importBackup,
+  removeDiaryEntry,
+  resetEverything,
+  saveReminderSettings,
   saveTheme,
   searchLocalFoods,
+  transferPlan,
 } from './db'
-import type { Food } from './types'
+import type { Food, PlanEntry } from './types'
 
 const custom: Food = {
   id: 'custom-test',
@@ -72,5 +76,46 @@ describe('local database', () => {
     expect(starter).toBeTruthy()
     await deleteCustomFood(starter!.id)
     expect(await db.foods.get(starter!.id)).toBeTruthy()
+  })
+
+  it('rejects invalid backups before changing data', async () => {
+    const count = await db.foods.count()
+    await expect(importBackup({} as never)).rejects.toThrow('Invalid backup')
+    expect(await db.foods.count()).toBe(count)
+  })
+
+  it('backs up shopping and reminders and clears shopping on reset', async () => {
+    await db.shopping.put({ id: 'shop', name: 'Молоко', quantity: 200, unit: 'ml', checked: false, createdAt: 'now' })
+    await saveReminderSettings({ enabled: true, time: '19:30' })
+    const backup = await exportBackup()
+    await resetEverything()
+    expect(await db.shopping.count()).toBe(0)
+    await importBackup(backup)
+    expect((await db.shopping.get('shop'))?.quantity).toBe(200)
+    expect((await db.meta.get('reminders'))?.value).toContain('19:30')
+  })
+
+  it('transfers a plan only once even with concurrent requests', async () => {
+    const plan: PlanEntry = {
+      id: 'plan-test', date: '2026-01-01', meal: 'lunch', foodName: 'Рис', grams: 100,
+      kcal100: 100, protein100: 2, fat100: 1, carbs100: 20,
+      kcal: 100, protein: 2, fat: 1, carbs: 20, done: false, createdAt: 'now',
+    }
+    await db.plans.put(plan)
+    const results = await Promise.all([transferPlan(plan.id), transferPlan(plan.id)])
+    expect(results.sort()).toEqual([false, true])
+    const linked = (await db.plans.get(plan.id))?.diaryEntryId
+    expect(linked).toBeTruthy()
+    await removeDiaryEntry(linked!)
+    expect((await db.plans.get(plan.id))?.diaryEntryId).toBeUndefined()
+    expect(await transferPlan(plan.id)).toBe(true)
+  })
+
+  it('invalidates the search catalog when foods change', async () => {
+    await searchLocalFoods('уникальный тест')
+    await db.foods.put({ ...custom, id: 'cache-test', name: 'Уникальный тест' })
+    expect((await searchLocalFoods('уникальный тест')).some((food) => food.id === 'cache-test')).toBe(true)
+    await db.foods.delete('cache-test')
+    expect((await searchLocalFoods('уникальный тест')).some((food) => food.id === 'cache-test')).toBe(false)
   })
 })

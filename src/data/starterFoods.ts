@@ -330,4 +330,4 @@ export const STARTER_FOODS: Food[] = rows.map(([name, kcal, protein, fat, carbs,
   }
 })
 
-export const STARTER_VERSION = 5
+export { STARTER_VERSION } from './catalogVersion'

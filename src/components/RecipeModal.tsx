@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus, Search, Trash2 } from 'lucide-react'
 import Modal from './Modal'
@@ -35,11 +35,11 @@ function ingredientFromFood(food: Food, grams = 100): RecipeIngredient {
 }
 
 export default function RecipeModal({ open, recipe, onClose, onSave }: RecipeModalProps) {
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
-  const [cookedGrams, setCookedGrams] = useState('500')
-  const [servingGrams, setServingGrams] = useState('250')
-  const [ingredients, setIngredients] = useState<RecipeIngredient[]>([])
+  const [name, setName] = useState(recipe?.name ?? '')
+  const [description, setDescription] = useState(recipe?.description ?? '')
+  const [cookedGrams, setCookedGrams] = useState(String(recipe?.cookedGrams ?? 500))
+  const [servingGrams, setServingGrams] = useState(String(recipe?.servingGrams ?? 250))
+  const [ingredients, setIngredients] = useState<RecipeIngredient[]>(() => recipe?.ingredients.map((item) => ({ ...item })) ?? [])
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -56,18 +56,6 @@ export default function RecipeModal({ open, recipe, onClose, onSave }: RecipeMod
       })
       .slice(0, 10)
   }, [open])
-
-  useEffect(() => {
-    if (!open) return
-    setName(recipe?.name ?? '')
-    setDescription(recipe?.description ?? '')
-    setCookedGrams(String(recipe?.cookedGrams ?? 500))
-    setServingGrams(String(recipe?.servingGrams ?? 250))
-    setIngredients(recipe?.ingredients ? recipe.ingredients.map((item) => ({ ...item })) : [])
-    setQuery('')
-    setError('')
-    setBusy(false)
-  }, [open, recipe])
 
   const draft = useMemo<Recipe>(
     () => ({

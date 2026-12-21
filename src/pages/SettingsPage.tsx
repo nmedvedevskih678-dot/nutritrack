@@ -98,6 +98,9 @@ export default function SettingsPage({ theme, onChangeTheme, onToast }: Settings
       const text = await file.text()
       const parsed = JSON.parse(text) as BackupData
       await importBackup(parsed)
+      onChangeTheme(parsed.theme)
+      setInstalled(await getInstalledPacks())
+      setReminder(await getReminderSettings())
       onToast('Данные восстановлены из резервной копии')
     } catch {
       onToast('Не удалось прочитать файл резервной копии')

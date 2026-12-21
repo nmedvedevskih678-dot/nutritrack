@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, Check, Gauge, Plus, ScanBarcode, Search, Sparkles } from 'lucide-react'
 import Modal from './Modal'
-import BarcodeScanner from './BarcodeScanner'
+import { lazy, Suspense } from 'react'
+const BarcodeScanner = lazy(() => import('./BarcodeScanner'))
 import { useFoodSearch } from '../hooks/useFoodSearch'
 import { addCustomFood, createId, db, getFoodByBarcode } from '../lib/db'
 import { lookupBarcode } from '../lib/foodApi'
@@ -55,12 +56,12 @@ export default function AddFoodModal({
   onClose,
   onAdd,
 }: AddFoodModalProps) {
-  const [tab, setTab] = useState<Tab>(initialTab)
+  const [tab, setTab] = useState<Tab>(initialFood ? 'search' : initialTab)
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<Food | null>(null)
-  const [grams, setGrams] = useState('100')
+  const [selected, setSelected] = useState<Food | null>(initialFood ?? null)
+  const [grams, setGrams] = useState(String(initialFood?.servingGrams ?? 100))
   const [timeMode, setTimeMode] = useState<'now' | 'custom'>('now')
-  const [time, setTime] = useState('')
+  const [time, setTime] = useState(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
   const [timeOpen, setTimeOpen] = useState(false)
   const [timePopoverPos, setTimePopoverPos] = useState<{ top: number; left: number; width: number } | null>(null)
   const timeTriggerRef = useRef<HTMLButtonElement>(null)
@@ -120,42 +121,6 @@ export default function AddFoodModal({
       return true
     })
   }, [customFoods, favoriteFoods, recentFoods])
-
-  useEffect(() => {
-    if (!open) return
-    setTab(initialFood ? 'search' : initialTab)
-    setQuery('')
-    setAdding(false)
-    setBarcode('')
-    setBarcodeError('')
-    setScannerOpen(false)
-    setCustomError('')
-    setCustom({
-      name: '',
-      brand: '',
-      barcode: '',
-      kcal: '',
-      protein: '',
-      fat: '',
-      carbs: '',
-      fiber: '',
-      sugar: '',
-      sodium: '',
-      serving: '',
-    })
-    setQuick({ name: 'Быстрый ввод', grams: '100', kcal: '', protein: '', fat: '', carbs: '' })
-    setQuickError('')
-    setTimeMode('now')
-    setTime(MEAL_DEFAULT_TIME[meal] ?? nowHHmm())
-    setTimeOpen(false)
-    if (initialFood) {
-      setSelected(initialFood)
-      setGrams(String(initialFood.servingGrams ?? 100))
-    } else {
-      setSelected(null)
-      setGrams('100')
-    }
-  }, [open, initialFood, initialTab, meal])
 
   const gramsNumber = parseDecimal(grams)
   const preview = selected && gramsNumber > 0 ? nutritionForGrams(selected, gramsNumber) : null
@@ -815,6 +780,7 @@ export default function AddFoodModal({
         )}
       </Modal>
 
+      {scannerOpen && <Suspense fallback={<div role="status">???????? ????????</div>}>
       <BarcodeScanner
         open={scannerOpen}
         onClose={() => setScannerOpen(false)}
@@ -824,6 +790,7 @@ export default function AddFoodModal({
           void runBarcodeLookup(code)
         }}
       />
+      </Suspense>}
     </>
   )
 }
