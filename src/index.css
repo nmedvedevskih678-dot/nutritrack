@@ -6439,3 +6439,142 @@ body {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Softer surfaces and readable controls on phones. */
+.more-menu-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.more-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.more-menu-list button[aria-current='page'] {
+  color: var(--success-strong);
+  background: var(--success-soft);
+}
+
+@media (max-width: 600px) {
+  :root[data-theme='light'] {
+    --muted: #69513a;
+    --border: #dfd1bf;
+    --border-strong: #cdbba6;
+  }
+
+  .main {
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    margin-left: -14px;
+    margin-right: -14px;
+    padding-left: 14px;
+    padding-right: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-actions .icon-button:first-child { display: grid; }
+  .topbar-actions { gap: 6px; }
+  .topbar-actions .icon-button, .topbar-actions .avatar-button {
+    min-width: 40px;
+    min-height: 40px;
+    box-shadow: none;
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+  }
+
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    justify-items: center;
+    height: calc(64px + env(safe-area-inset-bottom));
+    padding: 4px 6px max(4px, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    box-shadow: 0 -4px 20px rgba(55, 35, 15, .08);
+  }
+
+  .bottom-nav-item {
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    justify-content: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 650;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .bottom-nav-item.active { color: var(--success-strong); }
+  .bottom-add {
+    width: 46px;
+    height: 46px;
+    margin: 0;
+    border: 0;
+    box-shadow: 0 3px 9px rgba(125, 70, 15, .2);
+  }
+
+  .today-hero, .plan-hero, .profile-hero, .panel, .meal-card,
+  .product-card, .month-overview, .selected-card, .food-results,
+  .modal, .scanner-panel, .report-stat, .report-sheet, .install-card {
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    box-shadow: 0 3px 12px rgba(55, 35, 15, .07);
+  }
+
+  .today-hero {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 8px 14px;
+    padding: 16px;
+    align-items: center;
+  }
+
+  .hero-ring { grid-column: 1; grid-row: 1 / 3; align-self: center; }
+  .hero-ring .calorie-ring { width: 104px !important; height: 104px !important; }
+  .hero-ring .ring-kcal { font-size: 25px; }
+  .hero-ring .ring-unit, .hero-ring .ring-target { font-size: 9px; }
+  .hero-copy { display: contents; text-align: left; }
+  .hero-copy > .eyebrow { grid-column: 2; align-self: end; }
+  .hero-copy > h1 { grid-column: 2; align-self: start; font-size: clamp(21px, 5.6vw, 26px); }
+  .hero-copy > p, .hero-kpis, .macro-list, .micro-summary { grid-column: 1 / -1; }
+  .hero-copy > p { margin: 2px 0; font-size: 14px; line-height: 1.45; }
+  .hero-kpi { border: 1px solid var(--border); box-shadow: none; }
+  .hero-kpi span, .macro-label, .macro-value { font-size: 12px; }
+  .macro-list { gap: 9px; margin-top: 4px; }
+  .macro-track { border: 0; height: 7px; }
+  .eyebrow { font-size: 11px; }
+  .meal-card-head { padding: 12px 14px; }
+  .meal-title p, .modal-head p, .food-result-main small { font-size: 13px; color: var(--muted); }
+  .month-overview { padding: 14px; }
+  .month-day { min-height: 38px; }
+
+  .modal {
+    max-height: min(90dvh, 760px);
+    border-radius: 20px 20px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .modal-head { padding: 14px 16px 10px; }
+  .modal-body { padding: 12px 16px; }
+  .modal-tabs { margin-bottom: 10px; gap: 2px; }
+  .modal-tabs button { min-height: 40px; font-size: 13px; gap: 4px; }
+  .modal-tabs button svg { display: none; }
+  .food-results { max-height: min(38dvh, 320px); box-shadow: none; }
+  .food-result { min-height: 48px; padding: 8px 10px; }
+  .more-menu-list { padding-bottom: 4px; }
+}

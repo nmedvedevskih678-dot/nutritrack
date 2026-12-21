@@ -7,6 +7,7 @@ import {
   ChefHat,
   ClipboardList,
   FileText,
+  Ellipsis,
   Leaf,
   Moon,
   Package,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react'
 import TodayPage from './pages/TodayPage'
 import ProfileSetup from './components/ProfileSetup'
+import Modal from './components/Modal'
 import {
   db,
   createId,
@@ -63,7 +65,8 @@ const NAV: { page: Page; label: string; icon: typeof CalendarDays }[] = [
   { page: 'settings', label: 'Настройки', icon: Settings },
 ]
 
-const MOBILE_NAV = NAV.filter((item) => ['today', 'recipes', 'planner', 'products', 'shopping'].includes(item.page))
+const MOBILE_PRIMARY: Page[] = ['today', 'planner', 'products']
+const MOBILE_MORE: Page[] = ['recipes', 'shopping', 'calendar', 'report', 'profile', 'settings']
 
 const THEME_KEY = 'nutritrack-theme'
 const THEME_REV_KEY = 'nutritrack-theme-rev'
@@ -102,6 +105,7 @@ export default function App() {
   const [storeSetupDone, setStoreSetupDone] = useState<boolean | null>(null)
   const [toast, setToast] = useState('')
   const [addState, setAddState] = useState<AddState | null>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
   const toastTimer = useRef<number | null>(null)
 
   const profile = useLiveQuery(() => db.profile.get('me'), [])
@@ -543,51 +547,58 @@ export default function App() {
 
         <main>
           <div key={`${page}-${date}`} className="page-reveal">
-            <Suspense fallback={<div role="status">?????????</div>}>
+            <Suspense fallback={<div role="status">Загрузка…</div>}>
               {pageContent}
             </Suspense>
           </div>
         </main>
 
         <nav className="bottom-nav" aria-label="Мобильная навигация">
-          {MOBILE_NAV.slice(0, 2).map((item) => {
+          {MOBILE_PRIMARY.slice(0, 1).map((id) => {
+            const item = NAV.find((nav) => nav.page === id)!
             const Icon = item.icon
             return (
-              <button
-                key={item.page}
-                type="button"
-                className={`bottom-nav-item ${page === item.page ? 'active' : ''}`}
-                onClick={() => setPage(item.page)}
-              >
-                <Icon size={20} />
-                <span>{item.label}</span>
+              <button key={id} type="button" className={`bottom-nav-item ${page === id ? 'active' : ''}`}
+                aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
+                <Icon size={21} /><span>{item.label}</span>
               </button>
             )
           })}
-          <button
-            type="button"
-            className="bottom-add"
-            onClick={() => setAddState({ meal: mealForNow(), mode: 'entry' })}
-            aria-label="Добавить еду"
-          >
+          <button type="button" className="bottom-add" aria-label="Добавить еду"
+            onClick={() => setAddState({ meal: mealForNow(), mode: 'entry' })}>
             <Plus size={24} />
           </button>
-          {MOBILE_NAV.slice(2).map((item) => {
+          {MOBILE_PRIMARY.slice(1).map((id) => {
+            const item = NAV.find((nav) => nav.page === id)!
             const Icon = item.icon
             return (
-              <button
-                key={item.page}
-                type="button"
-                className={`bottom-nav-item ${page === item.page ? 'active' : ''}`}
-                onClick={() => setPage(item.page)}
-              >
-                <Icon size={20} />
-                <span>{item.label}</span>
+              <button key={id} type="button" className={`bottom-nav-item ${page === id ? 'active' : ''}`}
+                aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
+                <Icon size={21} /><span>{item.label}</span>
               </button>
             )
           })}
+          <button type="button" className={`bottom-nav-item ${MOBILE_MORE.includes(page) ? 'active' : ''}`}
+            aria-haspopup="dialog" onClick={() => setMoreOpen(true)}>
+            <Ellipsis size={21} /><span>Ещё</span>
+          </button>
         </nav>
       </div>
+
+      <Modal open={moreOpen} title="Разделы" onClose={() => setMoreOpen(false)} size="sm" className="more-menu">
+        <div className="more-menu-list">
+          {MOBILE_MORE.map((id) => {
+            const item = NAV.find((nav) => nav.page === id)!
+            const Icon = item.icon
+            return (
+              <button key={id} type="button" aria-current={page === id ? 'page' : undefined}
+                onClick={() => { setPage(id); setMoreOpen(false) }}>
+                <Icon size={20} /><span>{item.label}</span>
+              </button>
+            )
+          })}
+        </div>
+      </Modal>
 
       {addState && (
         <Suspense fallback={<div role="status">Загрузка…</div>}>
